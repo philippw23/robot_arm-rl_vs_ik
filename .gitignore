@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# RL training outputs
+runs/
+logs/
+tensorboard/
+checkpoints/
+models/*.zip
+*.pt
+
+# Media / renders
+videos/
+*.mp4
+*.gif
+
+# MuJoCo
+MUJOCO_LOG.TXT
+
+# IDE / OS
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
