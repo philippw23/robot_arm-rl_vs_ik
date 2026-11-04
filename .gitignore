@@ -21,6 +21,11 @@ videos/
 
 # MuJoCo
 MUJOCO_LOG.TXT
+MJDATA.TXT
+MJMODEL.TXT
+
+# Generated type stubs (pybind11-stubgen)
+typings/
 
 # IDE / OS
 .vscode/

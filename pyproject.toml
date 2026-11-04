@@ -1,0 +1,12 @@
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.pylint.main]
+# mujoco is a compiled C extension: let pylint load it so it can see
+# MjModel, MjData, mj_step, ... (otherwise: false "no-member" errors)
+extension-pkg-allow-list = ["mujoco"]
+
+[tool.pylint."messages control"]
+# TODO comments are intentional in the exercise scripts
+disable = ["fixme"]

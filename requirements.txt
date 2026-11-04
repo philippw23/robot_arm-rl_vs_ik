@@ -1,0 +1,7 @@
+mujoco>=3.3
+numpy
+matplotlib
+pytest
+# later phases:
+# gymnasium
+# stable-baselines3
