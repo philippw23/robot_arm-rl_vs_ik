@@ -148,7 +148,7 @@ def fk_all(q) -> list[np.ndarray]:
     T_wrist_2    = T_wrist_1 @ T_offset(5) @ T_joint(5, q[4])
     T_wrist_3    = T_wrist_2 @ T_offset(6) @ T_joint(6, q[5])
     return [T_base, T_shoulder, T_upper_arm, T_forearm, T_wrist_1, T_wrist_2, T_wrist_3]
-    
+
 
 
 def fk(q) -> np.ndarray:

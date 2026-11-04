@@ -18,6 +18,7 @@ The UR5e model comes from [MuJoCo Menagerie](https://github.com/google-deepmind/
 py -3.12 -m venv .venv
 .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
+pip install -e .        # makes `import kinematics` work from anywhere (editable install)
 ```
 
 If PowerShell blocks `Activate.ps1` with an "execution policy" error, either run this once:

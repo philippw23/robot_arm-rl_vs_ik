@@ -91,4 +91,5 @@ def test_manipulability_singular(joint, name):
     for q in random_qs(10):
         q[joint] = 0.0
         w = J_.manipulability(J_.jacobian_geometric(q))
-        assert w < 1e-9, f"{name}: erwartet w = 0, bekommen {w}"
+        # det ist hier nur Rundungsrauschen (~1e-17), die Wurzel macht daraus ~1e-9
+        assert w < 1e-6, f"{name}: erwartet w ≈ 0, bekommen {w}"

@@ -1,3 +1,17 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "robot-arm-rl-vs-ik"
+version = "0.1.0"
+requires-python = ">=3.10"
+
+# Installed once with `pip install -e .` so `import kinematics` (and later envs, planning, ...)
+# works from anywhere, no matter how a file is started.
+[tool.setuptools.packages.find]
+include = ["kinematics*", "planning*", "envs*", "rl*", "compare*"]
+
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]
