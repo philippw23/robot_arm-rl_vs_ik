@@ -22,5 +22,6 @@ testpaths = ["tests"]
 extension-pkg-allow-list = ["mujoco"]
 
 [tool.pylint."messages control"]
-# TODO comments are intentional in the exercise scripts
+# TODO comments are intentional in the exercise scripts.
+# invalid-name: math notation (R, J, T_goal, ...) is clearer than snake_case here.
 disable = ["fixme"]
