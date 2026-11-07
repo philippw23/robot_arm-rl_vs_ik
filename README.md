@@ -21,6 +21,8 @@ pip install -r requirements.txt
 pip install -e .        # makes `import kinematics` work from anywhere (editable install)
 ```
 
+Re-run `pip install -e .` whenever a new top-level package folder (e.g. `envs/`) is added.
+
 If PowerShell blocks `Activate.ps1` with an "execution policy" error, either run this once:
 
 ```powershell
