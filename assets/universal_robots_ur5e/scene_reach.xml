@@ -1,0 +1,17 @@
+<!--
+  Szene für die Reaching-Aufgabe (Phase 5): UR5e + rote Zielkugel.
+
+  Die Zielkugel ist ein MOCAP-Body: Er hat keine Physik (keine Masse, fällt nicht, wird nicht
+  geschoben) und wird direkt aus Python positioniert:   d.mocap_pos[0] = [x, y, z]
+  contype/conaffinity = 0: Der Arm kann durch die Kugel hindurchfahren, sie ist nur eine Markierung.
+-->
+<mujoco model="ur5e reach scene">
+  <include file="scene.xml"/>
+
+  <worldbody>
+    <body name="target" mocap="true" pos="0 0.5 0.3">
+      <geom name="target" type="sphere" size="0.03" rgba="1 0 0 0.8"
+            contype="0" conaffinity="0"/>
+    </body>
+  </worldbody>
+</mujoco>

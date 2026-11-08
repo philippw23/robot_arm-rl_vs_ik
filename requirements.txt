@@ -2,6 +2,8 @@ mujoco>=3.3
 numpy
 matplotlib
 pytest
-# later phases:
-# gymnasium
-# stable-baselines3
+gymnasium
+stable-baselines3     # brings PyTorch (CPU build on Windows)
+tensorboard
+tqdm                  # progress bar for model.learn(progress_bar=True)
+rich
