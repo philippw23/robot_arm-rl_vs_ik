@@ -11,6 +11,7 @@ Aufgabe (MDP):
   Ende:      Erfolg (Abstand < 1 cm)  oder  Zeitlimit (max_steps)
 """
 
+import time
 from pathlib import Path
 
 import gymnasium as gym
@@ -137,6 +138,8 @@ class UR5eReachEnv(gym.Env):
 
         mujoco.mj_forward(self.model, self.data)          # 5. site_xpos usw. neu berechnen
         self.steps = 0                                    # 6.
+        if self.render_mode == "human":
+            self.render()
         return self._get_obs(), self._get_info()
 
     # --- Übung 4 ---------------------------------------------------------------
@@ -167,7 +170,10 @@ class UR5eReachEnv(gym.Env):
         terminated = info["is_success"]
         
         truncated = self.steps >= self.max_steps
-        
+
+        if self.render_mode == "human":
+            self.render()
+
         return self._get_obs(), reward, terminated, truncated, info
 
     # --- Übung 5 (fertig) ------------------------------------------------------
@@ -177,6 +183,7 @@ class UR5eReachEnv(gym.Env):
                 import mujoco.viewer  # pylint: disable=import-outside-toplevel
                 self._viewer = mujoco.viewer.launch_passive(self.model, self.data)
             self._viewer.sync()
+            time.sleep(self.dt)   # Echtzeit: ein env.step() dauert self.dt Sekunden
             return None
         if self.render_mode == "rgb_array":
             if self._renderer is None:

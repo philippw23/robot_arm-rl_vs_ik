@@ -27,9 +27,10 @@ def ik_policy(env, obs):
 def make_agent_policy(model):
     """Verpackt das SB3-Modell als Funktion (env, obs) → Aktion, wie ik_policy."""
     def policy(env, obs):
-        # TODO: model.predict(obs, deterministic=True) gibt (aktion, state) zurück.
+        # model.predict(obs, deterministic=True) gibt (aktion, state) zurück.
         #       Warum deterministic=True? (Lektion, Abschnitt 3.2)
-        raise NotImplementedError
+        action, _ = model.predict(obs, deterministic=True)
+        return action
     return policy
 
 
@@ -79,8 +80,10 @@ def main():
     env = UR5eReachEnv()
     print(f"{N_EPISODES} Episoden, Seeds {SEED_OFFSET}…{SEED_OFFSET + N_EPISODES - 1}\n")
     print(f"{'Policy':8s} {'Erfolg':>7} {'End-Abstand':>12} {'Länge':>7} {'Return':>8}")
-    # TODO: beide Policies auswerten ("SAC" mit agent, "IK" mit ik_policy) und je eine Zeile ausgeben
-    #       (Format wie in scripts/env_baselines.py)
+    for name, policy in [("SAC", agent), ("IK", ik_policy)]:
+        result = evaluate(env, policy, N_EPISODES)
+        print(f"{name:8s} {result['success']:7.0%} {1000 * result['dist']:9.1f} mm "
+              f"{result['length']:7.1f} {result['return']:8.1f}")
     env.close()
 
 

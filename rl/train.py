@@ -36,8 +36,7 @@ def make_env():
     TensorBoard). Mit info_keywords=("is_success",) merkt er sich auch, ob das Ziel erreicht
     wurde: Daraus berechnet SB3 die Erfolgsquote.
     """
-    # TODO: Monitor(UR5eReachEnv(), info_keywords=("is_success",)) zurückgeben
-    raise NotImplementedError
+    return Monitor(UR5eReachEnv(), info_keywords=("is_success",))
 
 
 def main():
@@ -55,31 +54,30 @@ def main():
     env = make_env()          # zum Trainieren (Policy mit Zufall)
     eval_env = make_env()     # zum Auswerten (Policy ohne Zufall), getrennt vom Training
 
-    # TODO 1: SAC-Modell anlegen. Siehe Lektion, Abschnitt 4.
+    # 1: SAC-Modell anlegen. Siehe Lektion, Abschnitt 4.
     #   SAC("MlpPolicy", env, ...)
     #   Wichtige Argumente:
     #     learning_starts=5000      erst 5000 zufällige Schritte sammeln
     #     seed=args.seed            reproduzierbar
     #     tensorboard_log=str(RUNS) wohin die TensorBoard-Logs gehen
     #     verbose=1                 Fortschritt ausgeben
-    model = None
+    model = SAC("MlpPolicy", env, learning_starts=5000, seed=args.seed, tensorboard_log=str(RUNS), verbose = 1)
 
-    # TODO 2: EvalCallback anlegen. Er wertet alle eval_freq Schritte die Policy aus
+    # 2: EvalCallback anlegen. Er wertet alle eval_freq Schritte die Policy aus
     #   (ohne Zufall), loggt eval/success_rate und speichert das beste Modell.
-    #   EvalCallback(eval_env,
-    #                n_eval_episodes=20,
-    #                eval_freq=10_000,
-    #                deterministic=True,
-    #                best_model_save_path=str(run_dir),
-    #                log_path=str(run_dir))
-    eval_callback = None
+    eval_callback = EvalCallback(eval_env,
+                   n_eval_episodes=20,
+                   eval_freq=10_000,
+                   deterministic=True,
+                   best_model_save_path=str(run_dir),
+                   log_path=str(run_dir))
 
-    # TODO 3: trainieren
-    #   model.learn(total_timesteps=args.steps, callback=eval_callback,
-    #               tb_log_name=run_name, progress_bar=True)
+    # 3: trainieren
+    model.learn(total_timesteps=args.steps, callback=eval_callback,
+                  tb_log_name=run_name, progress_bar=True)
 
-    # TODO 4: Endmodell speichern: model.save(run_dir / "final_model")
-
+    # 4: Endmodell speichern: model.save(run_dir / "final_model")
+    model.save(run_dir / "final_model")
     env.close()
     eval_env.close()
 
