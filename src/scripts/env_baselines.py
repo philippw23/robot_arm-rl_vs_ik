@@ -1,8 +1,8 @@
 """
 Phase 5, Übung 5: Zwei Baselines im Environment testen.
 
-Ausführen:  python scripts/env_baselines.py              (20 Episoden pro Policy, nur Zahlen)
-            python scripts/env_baselines.py --viewer     (IK-Policy live zusehen)
+Ausführen:  python src/scripts/env_baselines.py              (20 Episoden pro Policy, nur Zahlen)
+            python src/scripts/env_baselines.py --viewer     (IK-Policy live zusehen)
 
   1. Zufalls-Policy:  zufällige Aktionen → sollte (fast) nie das Ziel erreichen
   2. IK-Policy:       "schummelt", kennt die Ziel-Gelenkwinkel env.goal_q

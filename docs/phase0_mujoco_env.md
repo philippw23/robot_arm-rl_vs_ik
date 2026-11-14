@@ -173,7 +173,7 @@ with mujoco.viewer.launch_passive(m, d) as viewer:
 
 ## 4. Exercises
 
-Put your scripts in `scripts/` (e.g. `scripts/explore_model.py`).
+Put your scripts in `src/scripts/` (e.g. `src/scripts/explore_model.py`).
 
 ### Exercise 1: Draw the tree (paper)
 For each body, write down: parent, `pos`, rotation (in words, e.g. "90° about y"), joint name and joint
@@ -181,7 +181,7 @@ axis **in its own body frame**. Then draw the arm at q = 0 (all zeros, *not* hom
 the end-effector is. You'll check your guess in Exercise 2.
 
 ### Exercise 2: Explore the model in code
-Write `scripts/explore_model.py` that:
+Write `src/scripts/explore_model.py` that:
 1. Loads the scene and prints `nq`, `nv`, `nu`, `nbody`, the timestep.
 2. Loops over all joints and prints name, axis, range. (Look at `m.njnt`, `m.joint(i)`.)
 3. Loops over all actuators and prints name, kp (`gainprm[0]`), kv (`-biasprm[2]`), force range.

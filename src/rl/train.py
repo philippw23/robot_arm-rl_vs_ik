@@ -3,8 +3,8 @@ Phase 6, Übung 2: SAC auf dem Reaching-Env trainieren.
 
 Lektion: docs/phase6_rl_agent.md
 
-Ausführen:  python rl/train.py --seed 0
-            python rl/train.py --seed 1 --steps 200000
+Ausführen:  python src/rl/train.py --seed 0
+            python src/rl/train.py --seed 1 --steps 200000
 Beobachten: tensorboard --logdir runs        (zweites Terminal, dann http://localhost:6006)
 
 Dauer: 300 000 Schritte ≈ 50 min (allein) bzw. ≈ 75 min, wenn 3 Seeds gleichzeitig laufen
@@ -26,7 +26,7 @@ from stable_baselines3.common.monitor import Monitor
 
 from envs.ur5e_reach_env import UR5eReachEnv
 
-RUNS = Path(__file__).resolve().parents[1] / "runs"
+RUNS = Path(__file__).resolve().parents[2] / "runs"
 
 
 def make_env():

@@ -1,7 +1,7 @@
 """
 Phase 3A, Übung 5: Die drei IK-Methoden im Vergleich.
 
-Ausführen:  python scripts/ik_compare.py
+Ausführen:  python src/scripts/ik_compare.py
 
 Plottet |e| über die Iterationen für transpose, pinv und dls in zwei Szenarien:
   (a) Start in HOME, Ziel weit weg

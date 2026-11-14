@@ -21,7 +21,7 @@ pip install -r requirements.txt
 pip install -e .        # makes `import kinematics` work from anywhere (editable install)
 ```
 
-Re-run `pip install -e .` whenever a new top-level package folder (e.g. `envs/`) is added.
+Re-run `pip install -e .` whenever a new package folder under `src/` (e.g. `src/envs/`) is added.
 
 If PowerShell blocks `Activate.ps1` with an "execution policy" error, either run this once:
 
@@ -109,12 +109,15 @@ robot_arm-rl_vs_ik/
 ├── docs/                    # one lesson file per phase
 ├── assets/
 │   └── universal_robots_ur5e/   # UR5e model from MuJoCo Menagerie
-├── scripts/                 # exploration scripts (Phase 0)
-├── kinematics/              # FK, Jacobian, IK (Phases 1–3)
-├── planning/                # trajectories (Phase 4)
-├── envs/                    # Gymnasium environment (Phase 5)
-├── rl/                      # training and evaluation (Phase 6)
-└── compare/                 # IK vs. RL benchmark (Phase 7)
+├── tests/                   # pytest suite
+└── src/                     # all source code
+    ├── scripts/             # exploration scripts (Phase 0)
+    ├── kinematics/          # FK, Jacobian, IK (Phases 1–3)
+    ├── planning/            # trajectories (Phase 4)
+    ├── envs/                # Gymnasium environment (Phase 5)
+    ├── rl/                  # training and evaluation (Phase 6)
+    └── compare/             # IK vs. RL benchmark (Phase 7)
 ```
 
-Folders other than `docs/` and `assets/` are created as the project progresses.
+Folders under `src/` are created as the project progresses. The packages are importable
+(`import kinematics`, …) from anywhere after `pip install -e .`, which reads them from `src/`.

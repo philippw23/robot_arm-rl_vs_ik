@@ -4,7 +4,7 @@
 Singularitäten des UR5e finden. J ist das Werkzeug, mit dem in Phase 3 jede numerische IK arbeitet.
 
 **Dateien:**
-- [`kinematics/jacobian.py`](../kinematics/jacobian.py): Code-Gerüst mit TODOs
+- [`src/kinematics/jacobian.py`](../src/kinematics/jacobian.py): Code-Gerüst mit TODOs
 - [`tests/test_jacobian.py`](../tests/test_jacobian.py): fertige Tests gegen MuJoCos `mj_jacSite`
 
 ```powershell
@@ -170,7 +170,7 @@ Bei q = 0 (deine Tabelle B!) sind übrigens **zwei** davon gleichzeitig aktiv: D
 
 ### Übung 6: Singularitäten sichtbar machen (eigenes Skript)
 
-Schreibe `scripts/singularity_sweep.py`:
+Schreibe `src/scripts/singularity_sweep.py`:
 1. Starte bei home. Variiere **nur q₅** von −π bis π (z. B. 400 Werte), berechne jeweils w und σ_min.
 2. Das Gleiche für **q₃**.
 3. Plotte beides mit matplotlib (x-Achse: Winkel, y-Achse: w).

@@ -1,10 +1,10 @@
 """
 Phase 4, Übung 5 + 6: Trajektorien im Simulator abfahren und vergleichen.
 
-Ausführen:  python scripts/run_trajectory.py                  Rundfahrt durch alle 19 Ziele
-            python scripts/run_trajectory.py --viewer         zusätzlich live im Viewer
-            python scripts/run_trajectory.py --goals 3        nur Start → Ziel 0 → 1 → 2
-            python scripts/run_trajectory.py --goals 3 --viewer
+Ausführen:  python src/scripts/run_trajectory.py                  Rundfahrt durch alle 19 Ziele
+            python src/scripts/run_trajectory.py --viewer         zusätzlich live im Viewer
+            python src/scripts/run_trajectory.py --goals 3        nur Start → Ziel 0 → 1 → 2
+            python src/scripts/run_trajectory.py --goals 3 --viewer
 
 Erklärung der Plots: docs/phase4_results.md
 

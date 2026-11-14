@@ -4,8 +4,8 @@
 ohne IK, nur durch Ausprobieren. Danach verstehst du, was in jedem Teil von SAC passiert.
 
 **Dateien:**
-- [`rl/train.py`](../rl/train.py): Trainingsskript mit TODOs (Übung 2)
-- [`rl/evaluate.py`](../rl/evaluate.py): Auswertung und Viewer mit TODOs (Übung 3)
+- [`src/rl/train.py`](../src/rl/train.py): Trainingsskript mit TODOs (Übung 2)
+- [`src/rl/evaluate.py`](../src/rl/evaluate.py): Auswertung und Viewer mit TODOs (Übung 3)
 - Ergebnisse landen in `runs/` (TensorBoard-Logs und gespeicherte Modelle, nicht in Git)
 
 ---
@@ -248,20 +248,20 @@ Beantworte (schriftlich, als Kommentar oder Notiz):
    `truncated` genauso rechnen würde?
 4. Wozu dient α, und warum wird es mit der Zeit kleiner?
 
-### Übung 2: Training ([`rl/train.py`](../rl/train.py))
+### Übung 2: Training ([`src/rl/train.py`](../src/rl/train.py))
 TODOs ausfüllen, dann:
 ```powershell
-python rl/train.py --seed 0      # 300 000 Schritte, ca. 50 min
+python src/rl/train.py --seed 0      # 300 000 Schritte, ca. 50 min
 tensorboard --logdir runs        # in einem zweiten Terminal
 ```
 
-Zum Testen, ob alles läuft, zuerst kurz: `python rl/train.py --seed 0 --steps 20000` (~3 min).
+Zum Testen, ob alles läuft, zuerst kurz: `python src/rl/train.py --seed 0 --steps 20000` (~3 min).
 
-### Übung 3: Auswertung ([`rl/evaluate.py`](../rl/evaluate.py))
+### Übung 3: Auswertung ([`src/rl/evaluate.py`](../src/rl/evaluate.py))
 TODOs ausfüllen, dann:
 ```powershell
-python rl/evaluate.py runs/sac_seed0/best_model.zip
-python rl/evaluate.py runs/sac_seed0/best_model.zip --viewer
+python src/rl/evaluate.py runs/sac_seed0/best_model.zip
+python src/rl/evaluate.py runs/sac_seed0/best_model.zip --viewer
 ```
 Vergleiche mit der IK-Policy aus Phase 5 (Erfolg 100 %, 41 Schritte, Return 4.0).
 
@@ -269,9 +269,9 @@ Vergleiche mit der IK-Policy aus Phase 5 (Erfolg 100 %, 41 Schritte, Return 4.0)
 Trainiere Seed 1 und 2 und vergleiche die Kurven in TensorBoard. Wie stark streuen sie?
 Am schnellsten in drei Terminals gleichzeitig:
 ```powershell
-python rl/train.py --seed 0
-python rl/train.py --seed 1
-python rl/train.py --seed 2
+python src/rl/train.py --seed 0
+python src/rl/train.py --seed 1
+python src/rl/train.py --seed 2
 ```
 
 ### Bonus

@@ -1,8 +1,8 @@
 """
 Phase 6, Übung 3: Einen trainierten Agenten auswerten und mit der IK-Policy vergleichen.
 
-Ausführen:  python rl/evaluate.py runs/sac_seed0/best_model.zip
-            python rl/evaluate.py runs/sac_seed0/best_model.zip --viewer
+Ausführen:  python src/rl/evaluate.py runs/sac_seed0/best_model.zip
+            python src/rl/evaluate.py runs/sac_seed0/best_model.zip --viewer
 
 Ausgewertet wird auf 100 Episoden, deren Seeds (10 000 …) beim Training NICHT vorkamen.
 Beide Policies bekommen exakt dieselben Start- und Zielpositionen.

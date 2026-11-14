@@ -8,7 +8,7 @@ Du hast das in Übung 1 schon von Hand gemacht (Tabelle B), allerdings nur für 
 dazu, dass sich jedes Gelenk um den Winkel qᵢ dreht.
 
 **Dateien:**
-- [`kinematics/fk.py`](../kinematics/fk.py): Code-Gerüst mit TODOs, das füllst du aus
+- [`src/kinematics/fk.py`](../src/kinematics/fk.py): Code-Gerüst mit TODOs, das füllst du aus
 - [`tests/test_fk.py`](../tests/test_fk.py): fertige Tests, die dein Ergebnis gegen MuJoCo prüfen
 
 Tests ausführen (im Projektordner):
@@ -175,7 +175,7 @@ Einheitsmatrix, und du bekommst genau Tabelle B.
 
 ## 6. Übungen
 
-Arbeite in [`kinematics/fk.py`](../kinematics/fk.py) und prüfe nach jedem Schritt mit pytest.
+Arbeite in [`src/kinematics/fk.py`](../src/kinematics/fk.py) und prüfe nach jedem Schritt mit pytest.
 
 | # | Funktion | Test | Was du lernst |
 |---|---|---|---|

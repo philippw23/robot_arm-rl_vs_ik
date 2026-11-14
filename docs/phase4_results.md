@@ -1,14 +1,14 @@
 # Phase 4: Ergebnisse und Erklärungen
 
-Begleitdokument zu [`scripts/run_trajectory.py`](../scripts/run_trajectory.py) und der Lektion
+Begleitdokument zu [`src/scripts/run_trajectory.py`](../src/scripts/run_trajectory.py) und der Lektion
 [`phase4_trajectory.md`](phase4_trajectory.md). Hier steht, **was die Plots zeigen**, **warum
 Gelenkraum und kartesisch verschieden sind**, und was bei den 19 Testzielen herauskommt.
 
 ```powershell
-python scripts/run_trajectory.py                    # Rundfahrt durch alle 19 Ziele
-python scripts/run_trajectory.py --viewer           # zusätzlich live im Viewer
-python scripts/run_trajectory.py --goals 3          # nur Start → Ziel 0 → 1 → 2
-python scripts/run_trajectory.py --goals 3 --viewer
+python src/scripts/run_trajectory.py                    # Rundfahrt durch alle 19 Ziele
+python src/scripts/run_trajectory.py --viewer           # zusätzlich live im Viewer
+python src/scripts/run_trajectory.py --goals 3          # nur Start → Ziel 0 → 1 → 2
+python src/scripts/run_trajectory.py --goals 3 --viewer
 ```
 
 ---

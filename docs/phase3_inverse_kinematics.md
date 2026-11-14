@@ -12,7 +12,7 @@ Phase 3 hat zwei Teile:
 Wir machen A zuerst, weil es direkt auf Phase 2 aufbaut.
 
 **Dateien:**
-- [`kinematics/ik_numerical.py`](../kinematics/ik_numerical.py): Code-Gerüst mit TODOs
+- [`src/kinematics/ik_numerical.py`](../src/kinematics/ik_numerical.py): Code-Gerüst mit TODOs
 - [`tests/test_ik_numerical.py`](../tests/test_ik_numerical.py): fertige Tests
 
 ```powershell
@@ -241,7 +241,7 @@ einer Gewichtsmatrix W gewichten (Bonus).
 
 ## 6. Übungen
 
-Alle in [`kinematics/ik_numerical.py`](../kinematics/ik_numerical.py). Nach jeder Übung die
+Alle in [`src/kinematics/ik_numerical.py`](../src/kinematics/ik_numerical.py). Nach jeder Übung die
 passenden Tests laufen lassen:
 
 ```powershell
@@ -267,7 +267,7 @@ Welche Spalte davon nimmst du am besten?
 Die Schleife aus Abschnitt 2 mit den Bausteinen aus Abschnitt 5. Gibt `(q, converged, errors)`
 zurück. **Test:** `-k solve`
 
-### Übung 5: Methoden vergleichen (`scripts/ik_compare.py`, selbst schreiben)
+### Übung 5: Methoden vergleichen (`src/scripts/ik_compare.py`, selbst schreiben)
 Plotte mit matplotlib `errors` über die Iterationen für alle drei Methoden (logarithmische
 y-Achse: `plt.semilogy`), in zwei Szenarien:
 - **(a) Weit weg:** Start in `HOME`, Ziel `fk(q_goal)` mit z. B. `q_goal = HOME + [0.8, -0.5, 0.7, 0.4, -0.6, 0.9]`.

@@ -7,9 +7,9 @@ Ein guter Algorithmus kann ein schlecht gestelltes Problem nicht retten.
 
 **Dateien:**
 - [`assets/universal_robots_ur5e/scene_reach.xml`](../assets/universal_robots_ur5e/scene_reach.xml): Szene mit roter Zielkugel (fertig)
-- [`envs/ur5e_reach_env.py`](../envs/ur5e_reach_env.py): Code-Gerüst mit TODOs (Übungen 2–4)
+- [`src/envs/ur5e_reach_env.py`](../src/envs/ur5e_reach_env.py): Code-Gerüst mit TODOs (Übungen 2–4)
 - [`tests/test_reach_env.py`](../tests/test_reach_env.py): fertige Tests
-- [`scripts/env_baselines.py`](../scripts/env_baselines.py): Zufalls- und IK-Policy testen (Übung 5)
+- [`src/scripts/env_baselines.py`](../src/scripts/env_baselines.py): Zufalls- und IK-Policy testen (Übung 5)
 
 ```powershell
 python -m pytest tests/test_reach_env.py -v
@@ -225,10 +225,10 @@ nicht?). **Test:** `-k "step or reward or success"`
 ### Übung 5: Check und Baselines
 1. Alle Tests: `python -m pytest tests/test_reach_env.py -v`. Dabei läuft auch Gymnasiums
    offizieller `check_env`.
-2. Schreibe `ik_policy` in [`scripts/env_baselines.py`](../scripts/env_baselines.py) und starte
+2. Schreibe `ik_policy` in [`src/scripts/env_baselines.py`](../src/scripts/env_baselines.py) und starte
    ```powershell
-   python scripts/env_baselines.py
-   python scripts/env_baselines.py --viewer
+   python src/scripts/env_baselines.py
+   python src/scripts/env_baselines.py --viewer
    ```
 3. Beantworte die Fragen am Ende des Skripts.
 

@@ -46,22 +46,23 @@ robot_arm-rl_vs_ik/
 ├── ROADMAP.md
 ├── assets/
 │   └── universal_robots_ur5e/   # copied from MuJoCo Menagerie (+ your own scene with target)
-├── kinematics/
-│   ├── fk.py                    # your FK (DH or PoE)
-│   ├── jacobian.py              # your Jacobian
-│   ├── ik_analytical.py         # closed-form UR IK (8 solutions)
-│   └── ik_numerical.py          # transpose / pinv / damped least squares
-├── planning/
-│   └── trajectory.py            # Cartesian + joint-space interpolation, minimum-jerk timing
-├── envs/
-│   └── ur5e_reach_env.py        # Gymnasium env wrapping MuJoCo
-├── rl/
-│   ├── train.py
-│   └── evaluate.py
-├── compare/
-│   └── benchmark.py             # same targets, both methods, same metrics
 ├── tests/                       # FK vs MuJoCo, Jacobian vs mj_jacSite, IK round-trips
-└── notebooks/                   # experiments and plots
+├── notebooks/                   # experiments and plots
+└── src/                         # all source code
+    ├── kinematics/
+    │   ├── fk.py                # your FK (DH or PoE)
+    │   ├── jacobian.py          # your Jacobian
+    │   ├── ik_analytical.py     # closed-form UR IK (8 solutions)
+    │   └── ik_numerical.py      # transpose / pinv / damped least squares
+    ├── planning/
+    │   └── trajectory.py        # Cartesian + joint-space interpolation, minimum-jerk timing
+    ├── envs/
+    │   └── ur5e_reach_env.py    # Gymnasium env wrapping MuJoCo
+    ├── rl/
+    │   ├── train.py
+    │   └── evaluate.py
+    └── compare/
+        └── benchmark.py         # same targets, both methods, same metrics
 ```
 
 ---

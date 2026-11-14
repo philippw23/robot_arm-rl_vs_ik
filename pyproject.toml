@@ -10,10 +10,11 @@ requires-python = ">=3.10"
 # Installed once with `pip install -e .` so `import kinematics` (and later envs, planning, ...)
 # works from anywhere, no matter how a file is started.
 [tool.setuptools.packages.find]
+where = ["src"]
 include = ["kinematics*", "planning*", "envs*", "rl*", "compare*"]
 
 [tool.pytest.ini_options]
-pythonpath = ["."]
+pythonpath = ["src"]
 testpaths = ["tests"]
 
 [tool.pylint.main]

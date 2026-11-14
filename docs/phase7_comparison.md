@@ -5,9 +5,9 @@
 begründet sagen, wann man IK nimmt und wann RL, und zwar mit Zahlen, nicht mit Bauchgefühl.
 
 **Dateien:**
-- [`compare/benchmark.py`](../compare/benchmark.py): Benchmark mit TODOs (Übungen 1–4)
+- [`src/compare/benchmark.py`](../src/compare/benchmark.py): Benchmark mit TODOs (Übungen 1–4)
 - [`tests/test_benchmark.py`](../tests/test_benchmark.py): fertige Tests
-- `compare/results/`: Tabelle als CSV und Plots (wird beim Ausführen erzeugt)
+- `src/compare/results/`: Tabelle als CSV und Plots (wird beim Ausführen erzeugt)
 
 ```powershell
 python -m pytest tests/test_benchmark.py -v
@@ -194,7 +194,7 @@ Dann:
 ```powershell
 python -m compare.benchmark runs/sac_seed0/best_model.zip
 ```
-Die Tabelle steht im Terminal, die Plots in `compare/results/`. Mit `--n 50` geht es schneller,
+Die Tabelle steht im Terminal, die Plots in `src/compare/results/`. Mit `--n 50` geht es schneller,
 mit `--conditions nominal hold` nur ein Teil.
 
 Zur Kontrolle, ob deine Implementierung stimmt (Referenzlauf, `nominal`, 200 Ziele):
@@ -232,7 +232,7 @@ Beantworte schriftlich, mit Zahlen aus deinem Lauf:
   `no_gravcomp`? Was kostet es an Rechenzeit? (Tipp: Warmstart vom letzten `q_goal`.)
 - **B2, Mehrere Seeds:** Benchmark mit allen drei SAC-Modellen. Wie stark streuen sie
   pro Bedingung?
-- **B3, Gepaarter Vergleich:** Lies `compare/results/benchmark.csv` ein und zähle pro Bedingung,
+- **B3, Gepaarter Vergleich:** Lies `src/compare/results/benchmark.csv` ein und zähle pro Bedingung,
   bei wie vielen Zielen SAC schneller ankommt als die IK.
 - **B4, Singularitäten:** Neue Bedingung mit Zielen nahe q5 = 0 (Handgelenk-Singularität).
   Dafür eine Unterklasse von `UR5eReachEnv` mit eigenem `_sample_goal` schreiben. Wer hat

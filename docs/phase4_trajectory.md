@@ -4,9 +4,9 @@
 **wie** er dorthin kommt: auf welchem Weg und mit welchem Tempo.
 
 **Dateien:**
-- [`planning/trajectory.py`](../planning/trajectory.py): Code-Gerüst mit TODOs (Übungen 1–4)
+- [`src/planning/trajectory.py`](../src/planning/trajectory.py): Code-Gerüst mit TODOs (Übungen 1–4)
 - [`tests/test_trajectory.py`](../tests/test_trajectory.py): fertige Tests
-- [`scripts/run_trajectory.py`](../scripts/run_trajectory.py): Simulation + Plots (Übungen 5–6)
+- [`src/scripts/run_trajectory.py`](../src/scripts/run_trajectory.py): Simulation + Plots (Übungen 5–6)
 
 ```powershell
 python -m pytest tests/test_trajectory.py -v
@@ -229,14 +229,14 @@ Abschnitt 5. **Test:** `-k "rotation or pose"`
 Abschnitt 5, mit Warm Start. **Test:** `-k cartesian`. Danach laufen alle Tests:
 ```powershell
 python -m pytest tests/test_trajectory.py -v
-python planning/trajectory.py      # Demo: vergleiche die Positionen beider Strategien
+python src/planning/trajectory.py      # Demo: vergleiche die Positionen beider Strategien
 ```
 
-### Übung 5: Im Simulator abfahren ([`scripts/run_trajectory.py`](../scripts/run_trajectory.py))
+### Übung 5: Im Simulator abfahren ([`src/scripts/run_trajectory.py`](../src/scripts/run_trajectory.py))
 TODOs 1, 2, 4, 5, 6 ausfüllen. Starten mit:
 ```powershell
-python scripts/run_trajectory.py            # nur Plots
-python scripts/run_trajectory.py --viewer   # zusätzlich live zusehen
+python src/scripts/run_trajectory.py            # nur Plots
+python src/scripts/run_trajectory.py --viewer   # zusätzlich live zusehen
 ```
 Beantworte die Fragen 1–3 am Ende des Skripts.
 

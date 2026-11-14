@@ -2,7 +2,7 @@
 Übung 2: Das UR5e-Modell per Code untersuchen.
 
 Ausführen (aus dem Projektordner):
-    .venv\\Scripts\\python scripts/explore_model.py
+    .venv\\Scripts\\python src/scripts/explore_model.py
 
 Fülle die Stellen mit TODO aus. Die erwarteten Werte stehen in den Kommentaren,
 damit du dein Ergebnis prüfen kannst.

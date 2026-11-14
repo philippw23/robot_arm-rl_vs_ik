@@ -22,7 +22,7 @@ from gymnasium import spaces
 from kinematics.fk import fk
 
 # Pfad relativ zu DIESER Datei, damit das Env von überall aus funktioniert
-SCENE = str(Path(__file__).resolve().parents[1] / "assets/universal_robots_ur5e/scene_reach.xml")
+SCENE = str(Path(__file__).resolve().parents[2] / "assets/universal_robots_ur5e/scene_reach.xml")
 HOME = np.array([-np.pi / 2, -np.pi / 2, np.pi / 2, -np.pi / 2, -np.pi / 2, 0.0])
 
 

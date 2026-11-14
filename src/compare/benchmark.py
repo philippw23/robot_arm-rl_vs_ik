@@ -12,7 +12,7 @@ Ausführen:
 
 Alle Policies fahren auf DENSELBEN Zielen (Seeds SEED_OFFSET … SEED_OFFSET + n − 1), mit
 demselben Aktuator-Interface (delta joint targets, 50 Hz) und denselben Startposen.
-Ergebnisse: Tabelle im Terminal, CSV und Plots in compare/results/.
+Ergebnisse: Tabelle im Terminal, CSV und Plots in src/compare/results/.
 """
 
 import argparse
@@ -22,13 +22,15 @@ from pathlib import Path
 
 import numpy as np
 
-from envs.ur5e_reach_env import UR5eReachEnv
+from envs.ur5e_reach_env import HOME, UR5eReachEnv
 from kinematics.fk import fk
 from kinematics.jacobian import jacobian_geometric
 
 N_TARGETS = 200
 SEED_OFFSET = 20_000          # weder Training (0 …) noch evaluate.py (10 000 …)
 RESULTS = Path(__file__).resolve().parent / "results"
+TRAIN_GOAL_RANGE = 0.8        # goal_range im Training: Ziel "im Trainingsbereich", wenn alle
+                              # Gelenke des Ziels innerhalb HOME ± 0.8 rad liegen
 
 # Bedingung → env:   Argumente für UR5eReachEnv
 #             noise: Standardabweichung des Beobachtungsrauschens
@@ -39,6 +41,7 @@ CONDITIONS = {
     "hold":        {"env": {}, "noise": 0.0, "hold": True},                  # Genauigkeit, Halten
     "noise":       {"env": {}, "noise": 0.005, "hold": False},               # Sensorrauschen 5 mm
     "no_gravcomp": {"env": {"gravity_compensation": False}, "noise": 0.0, "hold": False},
+    "hold_no_gravcomp": {"env": {"gravity_compensation": False}, "noise": 0.0, "hold": True},
     "far":         {"env": {"goal_range": 1.2}, "noise": 0.0, "hold": False},  # außerh. Training
 }
 
@@ -60,14 +63,28 @@ def solve_ik_position(p_goal, q0, tol=1e-4, max_iter=200, lam=0.05, max_step=0.2
         converged:  True, wenn |e| < tol erreicht wurde
         iterations: Anzahl ausgeführter Iterationen
     """
-    # TODO: Schleife wie in solve_ik (kinematics/ik_numerical.py), aber:
+    # Schleife wie in solve_ik (kinematics/ik_numerical.py), aber:
     #   - Fehler nur für die Position (3 Werte)
     #   - nur die oberen 3 Zeilen der Jacobi-Matrix
     #   - λ² · Einheitsmatrix mit der passenden Größe (welche?)
     #   - bei Konvergenz SOFORT (q, True, Anzahl Iterationen bis hier) zurückgeben,
     #     also 0, wenn q0 schon passt
     # Tipp: statt np.linalg.inv(A) @ e ist np.linalg.solve(A, e) genauer und schneller.
-    raise NotImplementedError
+    q = q0
+    converged = False
+    for iterations in range(0, max_iter):
+        e = p_goal - fk(q)[:3, 3]
+        if np.linalg.norm(e) < tol:
+            converged = True
+            break
+        J_v = jacobian_geometric(q)[:3]
+        delta_q = J_v.T @ np.linalg.solve(J_v @ J_v.T + lam**2 * np.eye(3), e)
+        largest = np.max(np.abs(delta_q))
+        if largest > max_step:
+            delta_q = delta_q * (max_step / largest)
+        q = q + delta_q
+        
+    return q, converged, iterations
 
 
 # ==========================================================================
@@ -91,26 +108,63 @@ class IKPolicy:
     Erlaubt ist außerdem env.data.ctrl (der eigene Sollwert) und env.max_delta.
     NICHT erlaubt: env.goal_q, env.goal_pos, env.data.qpos (das wäre am Rauschen vorbei).
     """
-    name = "IK"
+    name = "IK open"
 
     def __init__(self):
         self.q_goal = None
         self.converged = None
 
     # --- Übung 2 ----------------------------------------------------------
-    def reset(self, env, obs):
+    def reset(self, emv, obs):
         """Einmal pro Episode: Ziel-Gelenkwinkel mit solve_ik_position bestimmen.
 
         Ziel und Start-Gelenkwinkel aus obs nehmen. Ergebnis in self.q_goal und
         self.converged speichern.
         """
-        # TODO: welche Einträge von obs sind das Ziel, welche die Gelenkwinkel? (siehe oben)
-        raise NotImplementedError
+        # welche Einträge von obs sind das Ziel, welche die Gelenkwinkel? (siehe oben)
+        self.q_goal, self.converged, _ = solve_ik_position(obs[15:18], obs[:6])
+        
 
     def act(self, env, obs):
         """Sollwert Schritt für Schritt nach self.q_goal fahren (wie OraclePolicy)."""
-        # TODO: wie OraclePolicy.act, nur mit dem eigenen Ziel statt env.goal_q
-        raise NotImplementedError
+        # wie OraclePolicy.act, nur mit dem eigenen Ziel statt env.goal_q
+        return np.clip((self.q_goal - env.data.ctrl) / env.max_delta, -1.0, 1.0)
+
+
+class ClosedLoopIKPolicy:
+    """IK + Integralregler auf dem GEMESSENEN Endeffektor-Fehler.
+
+    Sollwert = q_goal (IK wie bei IKPolicy, Vorsteuerung) + offset.
+    offset sammelt in jedem Schritt einen kleinen DLS-Schritt auf e = goal − ee aus obs:
+        offset += ki · J_vᵀ (J_v J_vᵀ + λ² I)⁻¹ e
+    Hängt der Arm durch (Schwerkraft ohne Kompensation) oder stimmt q_goal nicht ganz
+    (verrauschtes Ziel), bleibt e ≠ 0 und offset wächst, bis der Endeffektor trifft.
+    Dafür braucht es nur die Kinematik, kein Dynamikmodell.
+
+    Anti-Windup: integriert wird nur, wenn |e| < radius. Sonst würde offset während der
+    Fahrt aufgepumpt (der Servo hinkt ~0.2 s hinterher), und der Arm schwingt über.
+    Sieht dieselbe Beobachtung wie SAC, mit demselben Rauschen.
+    """
+    name = "IK closed"
+
+    def __init__(self, ki=0.05, radius=0.03, lam=0.05):
+        self.ki = ki            # Anteil des Fehlers, der pro Schritt aufintegriert wird
+        self.radius = radius    # [m] erst so nah am Ziel integrieren
+        self.lam = lam          # Dämpfung wie in solve_ik_position
+        self.q_goal = None
+        self.offset = None
+
+    def reset(self, env, obs):
+        self.q_goal, _, _ = solve_ik_position(obs[15:18], obs[:6])
+        self.offset = np.zeros(6)
+
+    def act(self, env, obs):
+        e = obs[18:21].astype(float)                      # goal − ee (gemessen, ggf. verrauscht)
+        if np.linalg.norm(e) < self.radius:
+            J_v = jacobian_geometric(env.data.ctrl)[:3]   # am eigenen Sollwert, nicht verrauscht
+            self.offset += self.ki * J_v.T @ np.linalg.solve(
+                J_v @ J_v.T + self.lam**2 * np.eye(3), e)
+        return np.clip((self.q_goal + self.offset - env.data.ctrl) / env.max_delta, -1.0, 1.0)
 
 
 class SACPolicy:
@@ -138,8 +192,8 @@ def add_obs_noise(obs, rng, std):
     rng ist ein np.random.Generator (rng.normal(...)). Bei std == 0: obs unverändert zurück.
     obs selbst NICHT verändern, dtype float32 behalten.
     """
-    # TODO: zwei Zeilen. Achtung: obs + (float64-Rauschen) ergibt float64.
-    raise NotImplementedError
+    if std == 0: return obs
+    return (obs + rng.normal(0, std, size=obs.shape)).astype(np.float32)
 
 
 # ==========================================================================
@@ -160,6 +214,8 @@ def run_episode(env, policy, seed, noise_std=0.0, hold=False):
     """
     rng = np.random.default_rng(seed)               # gleiches Rauschen für alle Policies
     obs, info = env.reset(seed=seed)
+    goal_pos = env.goal_pos.copy()
+    in_train = bool(np.all(np.abs(env.goal_q - HOME) <= TRAIN_GOAL_RANGE))  # nur fürs Auswerten
     obs = add_obs_noise(obs, rng, noise_std)
     ee, q, qvel = [env.ee_pos()], [env.data.qpos.copy()], [env.data.qvel.copy()]
     dist, act_time = [info["distance"]], []
@@ -186,6 +242,7 @@ def run_episode(env, policy, seed, noise_std=0.0, hold=False):
         "act_time": np.array(act_time), "reset_time": reset_time,
         "success": bool(info["is_success"]), "final_dist": info["distance"],
         "threshold": env.success_threshold, "steps": len(act_time), "dt": env.dt,
+        "goal_pos": goal_pos, "in_train": in_train,
     }
 
 
@@ -214,15 +271,16 @@ def compute_metrics(traj):
     dt = traj["dt"]
     ee, q, qvel = traj["ee"], traj["q"], traj["qvel"]
 
-    # TODO: die sechs Kennzahlen berechnen. Alles geht ohne Schleife:
-    #   np.diff(x, axis=0)             Differenzen aufeinanderfolgender Zeilen
-    #   np.linalg.norm(x, axis=1)      Länge jeder Zeile
-    #   np.argmax(bool_array)          Index des ersten True (aber: was, wenn keins True ist?)
-    # ee (T+1, 3), q (T+1, 6), qvel (T+1, 6), traj["dist"] (T+1,), traj["threshold"]
-    time_to_goal = ee_path = straightness = joint_path = peak_qvel = jerk_rms = None
-    raise NotImplementedError
+    reached = traj["dist"] < traj["threshold"]
+    time_to_goal = float(np.argmax(reached) * dt) if np.any(reached) else np.nan
+    ee_path = float(np.sum(np.linalg.norm(np.diff(ee, axis=0), axis=1)))
+    straightness = float(np.linalg.norm(ee[-1] - ee[0]) / ee_path) if ee_path else 0.0
+    joint_path = float(np.sum(np.abs(np.diff(q, axis=0))))
+    peak_qvel = float(np.max(np.abs(qvel)))
+    jerk_rms = (float(np.sqrt(np.mean((np.diff(qvel, n=2, axis=0) / dt**2) ** 2)))
+                if len(qvel) >= 3 else np.nan)
 
-    return {   # pylint: disable=unreachable
+    return {
         "success": traj["success"],
         "final_dist": traj["final_dist"],
         "time_to_goal": time_to_goal,
@@ -233,6 +291,11 @@ def compute_metrics(traj):
         "jerk_rms": jerk_rms,
         "compute_ms": 1000 * float(np.mean(act)) if len(act) else np.nan,
         "compute_max_ms": 1000 * float(np.max(act)) if len(act) else np.nan,
+        # fürs Auswerten/Visualisieren (scripts/show_workspace.py), keine Leistungskennzahl
+        "in_train": traj.get("in_train", True),
+        "goal_x": float(traj["goal_pos"][0]) if "goal_pos" in traj else np.nan,
+        "goal_y": float(traj["goal_pos"][1]) if "goal_pos" in traj else np.nan,
+        "goal_z": float(traj["goal_pos"][2]) if "goal_pos" in traj else np.nan,
     }
 
 
@@ -292,8 +355,23 @@ def print_table(results):
                   f"{1000 * s['dist_p90']:6.2f} mm {s['time']:5.2f}s {s['ee_path']:6.2f}m "
                   f"{s['straight']:6.2f} {s['joint_path']:7.2f} {s['peak_qvel']:6.2f} "
                   f"{s['jerk']:7.0f} {s['ms']:7.3f} {s['ms_max']:7.1f}")
+        print_train_split(per_policy)
     print("\nZeit = Mittel nur über erfolgreiche Episoden. Gerade = 1 heißt gerade Linie. "
           "Ruck in rad/s³ (RMS).")
+
+
+def print_train_split(per_policy):
+    """Erfolg getrennt nach Zielen inner- und außerhalb des Trainingsbereichs
+    (alle Ziel-Gelenke in HOME ± TRAIN_GOAL_RANGE). Nur, wenn es Ziele außerhalb gibt."""
+    rows = next(iter(per_policy.values()))
+    inside = np.array([r["in_train"] for r in rows], dtype=bool)
+    if inside.all():
+        return
+    print(f"  Erfolg nach Trainingsbereich (± {TRAIN_GOAL_RANGE} rad): "
+          f"{inside.sum()} Ziele innerhalb, {(~inside).sum()} außerhalb")
+    for name, rows in per_policy.items():
+        ok = np.array([r["success"] for r in rows], dtype=bool)
+        print(f"  {name:12s} innerhalb {ok[inside].mean():6.1%}   außerhalb {ok[~inside].mean():6.1%}")
 
 
 def save_csv(results, path):
@@ -360,7 +438,8 @@ def main():
     import torch  # pylint: disable=import-outside-toplevel
     torch.set_num_threads(1)     # faire Rechenzeit: IK läuft auch auf einem Kern
 
-    policies = [OraclePolicy(), IKPolicy()] + [SACPolicy(p) for p in args.models]
+    policies = ([OraclePolicy(), IKPolicy(), ClosedLoopIKPolicy()]
+                + [SACPolicy(p) for p in args.models])
     print(f"{args.n} Ziele (Seeds {SEED_OFFSET}-{SEED_OFFSET + args.n - 1}), "
           f"Bedingungen: {', '.join(args.conditions)}")
     results, example = run_benchmark(policies, args.conditions, args.n)
