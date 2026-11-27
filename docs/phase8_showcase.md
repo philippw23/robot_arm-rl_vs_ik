@@ -198,10 +198,10 @@ untrained model: identical trajectory to 1e-6).
 
 | success / time | IK open | IK closed | Residual 60k | Res. + DR 60k | **Res. + DR + h4, 300k** | SAC 1M |
 |---|---|---|---|---|---|---|
-| nominal | 100 % / 0.82 s | 100 % / 0.77 s | 100 % / 0.67 s | 92 % / 0.71 s | **100 % / 0.65 s** | 99 % / 0.48 s |
+| nominal | 100 % / 0.82 s | 100 % / 0.77 s | 100 % / 0.67 s | 92 % / 0.71 s | **100 % / 0.65 s** | 99.5 % / 0.47 ± 0.00 s |
 | hold | 100 % | 100 % | 74 % | 72 % | **92 %** | 93 % |
 | noise | 78 % | 100 % | 80 % | 68 % | **89 %** | 100 % |
-| no_gravcomp | 86 % | 100 % | 82 % | 94 % | **100 %** | 99 % |
+| no_gravcomp | 86 % | 100 % | 82 % | 94 % | **100 %** | 99.5 % |
 | far | 99 % | 99 % | 98 % | 78 % | **92 %** | 85 % |
 | jerk (nominal) | 72 | 75 | 98 | 120 | **89** | 131 |
 
@@ -225,10 +225,10 @@ Post 2 story: *"Domain randomization alone made it worse; memory fixed it."*
 
 | success / time | IK closed | Res. open + DR + h4 | **Res. closed + DR + h4** | SAC 1M |
 |---|---|---|---|---|
-| nominal | 100 % / 0.77 s | 100 % / 0.65 s | **100 % / 0.64 s** | 99 % / 0.48 s |
+| nominal | 100 % / 0.77 s | 100 % / 0.65 s | **100 % / 0.64 s** | 99.5 % / 0.47 ± 0.00 s |
 | hold (median error) | 100 % (0.01 mm) | 92 % (5.5 mm) | **100 % (0.02 mm)** | 93 % (4.8 mm) |
 | noise | 100 % | 89 % | **100 %** | 100 % |
-| no_gravcomp | 100 % | 100 % | **100 %** | 99 % |
+| no_gravcomp | 100 % | 100 % | **100 %** | 99.5 % |
 | far | 99 % | 92 % | **99 %** | 85 % |
 | jerk (nominal) | 75 | 89 | **94** | 131 |
 | ms / step | 0.29 | 0.48 | 0.61 | 0.32 |
@@ -240,6 +240,24 @@ Remaining trade-offs: still 33 % slower than SAC from scratch (0.64 s vs 0.48 s)
 jerk than the IK, and the most compute per step (IK + network).
 → **This is the headline for post 2:** "Don't make RL learn what control theory already
 solves. Give it a feedback controller as the base and let it learn the rest."
+
+**3 seeds ✅ (2026-11-27):** seeds 0–2 for both bases (DR + history 4, 300k), 200 targets each.
+Mean ± std over seeds [min–max]:
+
+| | IK closed | Res. open (3 seeds) | **Res. closed (3 seeds)** | SAC (3 seeds) |
+|---|---|---|---|---|
+| nominal success / time | 100 % / 0.77 s | 99.7 % / 0.65 ± 0.01 s | **100 % / 0.64 ± 0.00 s** | 99.5 % / 0.47 ± 0.00 s |
+| hold success (median err.) | 100 % (0.01 mm) | 90.5 ± 5.1 % [85–95] (5.6 mm) | **100 % (0.01 mm)** | 90.7 ± 7.8 % [82–97] (4.8 mm) |
+| noise | 100 % | 88.7 ± 1.5 % [87–90] | **100 %** | 99.8 % |
+| no_gravcomp | 100 % | 100 % | **100 %** | 99.5 % |
+| far | 99 % | 94.3 ± 1.6 % [92.5–95.5] | **99 %** | 84.8 ± 2.3 % [82.5–87] |
+| jerk (nominal) | 75 | 91 ± 4 | 96 ± 2 | 129 ± 2 |
+
+The closed-base result holds on every seed: 100 % on nominal, hold, noise and no_gravcomp, 99 %
+far, identical speed (0.638–0.643 s). The open base is consistently weaker on hold, noise and far,
+and its `hold` varies most between seeds (85–95 %). SAC's `hold` varies even more (82–97 %): without
+a feedback base, holding still is learned behaviour and differs by seed. SAC's `far` (82.5–87 %)
+confirms it generalizes worst outside the training area.
 
 **Training commands:**
 ```powershell
