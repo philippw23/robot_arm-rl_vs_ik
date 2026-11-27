@@ -20,6 +20,7 @@ train an RL policy for the same task, and compare both approaches fairly.
 - [ ] Phase 5: Gymnasium environment
 - [ ] Phase 6: RL agent
 - [ ] Phase 7: Comparison and write-up
+- [ ] Phase 8: Finish, video, LinkedIn post ([docs/phase8_showcase.md](docs/phase8_showcase.md))
 
 ---
 

@@ -1,0 +1,17 @@
+<!--
+  Szene für Reaching mit Hindernis (Phase 8): UR5e + rote Zielkugel + graue Hinderniskugel.
+
+  Das Hindernis ist wie das Ziel ein MOCAP-Body (wird aus Python platziert, fällt nicht), aber mit
+  contype/conaffinity = 1: Der Arm stößt dagegen und wird physikalisch aufgehalten.
+  Radius und Position setzt ObstacleReachEnv bei jedem Reset (model.geom_size, mocap_pos[1]).
+-->
+<mujoco model="ur5e reach obstacle scene">
+  <include file="scene_reach.xml"/>
+
+  <worldbody>
+    <body name="obstacle" mocap="true" pos="0 0 -5">
+      <geom name="obstacle" type="sphere" size="0.07" rgba="0.35 0.35 0.4 0.9"
+            contype="1" conaffinity="1"/>
+    </body>
+  </worldbody>
+</mujoco>

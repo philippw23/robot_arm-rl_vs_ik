@@ -28,6 +28,7 @@ HOME = np.array([-np.pi / 2, -np.pi / 2, np.pi / 2, -np.pi / 2, -np.pi / 2, 0.0]
 
 class UR5eReachEnv(gym.Env):
     metadata = {"render_modes": ["human", "rgb_array"], "render_fps": 50}
+    scene = SCENE        # Unterklassen können eine andere Szene laden (z. B. mit Hindernis)
 
     def __init__(self, render_mode=None, frame_skip=10, max_steps=200, max_delta=0.05,
                  success_threshold=0.01, start_noise=0.3, goal_range=0.8,
@@ -43,7 +44,7 @@ class UR5eReachEnv(gym.Env):
             goal_range:           Ziel = fk(HOME + Zufall in [−goal_range, goal_range])
             gravity_compensation: qfrc_applied = qfrc_bias in jedem Physik-Schritt (wie Phase 4)
         """
-        self.model = mujoco.MjModel.from_xml_path(SCENE)
+        self.model = mujoco.MjModel.from_xml_path(self.scene)
         self.data = mujoco.MjData(self.model)
         self.site_id = self.model.site("attachment_site").id
 

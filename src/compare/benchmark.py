@@ -9,6 +9,8 @@ Ausführen:
   python -m compare.benchmark runs/sac_seed0/best_model.zip runs/sac_seed1/best_model.zip --n 300
   python -m compare.benchmark runs/sac_seed0/best_model.zip --conditions nominal noise
   python -m compare.benchmark --conditions nominal          (ohne SAC: nur Orakel und IK)
+  python -m compare.benchmark runs/sac_seed0/best_model.zip runs/residual_open_seed0/best_model.zip
+      (run.json im Modell-Ordner sagt, ob Residual-Policy und wie lange Historie, Phase 8)
 
 Alle Policies fahren auf DENSELBEN Zielen (Seeds SEED_OFFSET … SEED_OFFSET + n − 1), mit
 demselben Aktuator-Interface (delta joint targets, 50 Hz) und denselben Startposen.
@@ -43,7 +45,25 @@ CONDITIONS = {
     "no_gravcomp": {"env": {"gravity_compensation": False}, "noise": 0.0, "hold": False},
     "hold_no_gravcomp": {"env": {"gravity_compensation": False}, "noise": 0.0, "hold": True},
     "far":         {"env": {"goal_range": 1.2}, "noise": 0.0, "hold": False},  # außerh. Training
+    # Phase 8: Kugel zwischen Start und Ziel (envs/ur5e_obstacle_env.py). Beobachtung 28 statt 21
+    # Werte: Policies, die dafür nicht gemacht sind (SAC ohne Hindernis), werden übersprungen.
+    "obstacle":    {"env": {}, "noise": 0.0, "hold": False, "obstacle": True},
 }
+
+
+def make_env(cond):
+    """Env für eine Bedingung (mit Hindernis, falls die Bedingung das verlangt)."""
+    c = CONDITIONS[cond]
+    if c.get("obstacle"):
+        from envs.ur5e_obstacle_env import ObstacleReachEnv  # pylint: disable=import-outside-toplevel
+        return ObstacleReachEnv(**c["env"])
+    return UR5eReachEnv(**c["env"])
+
+
+def compatible(policy, env):
+    """Passt die Policy zur Beobachtung des Envs? obs_dim None = jede (Orakel, IK)."""
+    dim = getattr(policy, "obs_dim", None)
+    return dim is None or dim == env.observation_space.shape[0]
 
 
 # ==========================================================================
@@ -170,17 +190,63 @@ class ClosedLoopIKPolicy:
 class SACPolicy:
     """Ein trainiertes SB3-Modell. Name = Ordner des Modells, z. B. "sac_seed0"."""
 
-    def __init__(self, model_path):
+    def __init__(self, model_path, history=1):
         from stable_baselines3 import SAC  # pylint: disable=import-outside-toplevel
+        from rl.history import HistoryBuffer  # pylint: disable=import-outside-toplevel
         self.model = SAC.load(model_path, device="cpu")
         self.name = Path(model_path).resolve().parent.name
+        self.history = HistoryBuffer(history)
+        self.obs_dim = self.model.observation_space.shape[0] // history
 
     def reset(self, env, obs):
-        pass
+        self.history.clear()
 
     def act(self, env, obs):
-        action, _ = self.model.predict(obs, deterministic=True)
+        # erster Schritt: Stapel mit der Reset-Beobachtung füllen (wie ObsHistory.reset)
+        x = self.history.reset(obs) if self.history.empty else self.history.push(obs)
+        action, _ = self.model.predict(x, deterministic=True)
         return action
+
+
+class ResidualPolicy:
+    """Residual RL (Phase 8): IK-Aktion + β · SAC-Korrektur, wie rl.residual.ResidualIKWrapper.
+
+    Die IK-Basis bekommt dieselbe (ggf. verrauschte) Beobachtung wie alle anderen Policies,
+    deshalb hier nachgebaut statt den Wrapper zu benutzen (der sähe die unverrauschte obs).
+    """
+
+    def __init__(self, model_path, config):
+        from stable_baselines3 import SAC  # pylint: disable=import-outside-toplevel
+        from rl.history import HistoryBuffer  # pylint: disable=import-outside-toplevel
+        from rl.residual import make_base  # pylint: disable=import-outside-toplevel
+        self.model = SAC.load(model_path, device="cpu")
+        self.name = Path(model_path).resolve().parent.name
+        self.base = make_base(config["residual"])
+        self.beta = config["beta"]
+        k = config.get("history", 1)
+        self.history = HistoryBuffer(k)
+        self.obs_dim = self.model.observation_space.shape[0] // k - 6   # ohne die angehängte a_IK
+
+    def reset(self, env, obs):
+        self.base.reset(env, obs)
+        self.history.clear()
+
+    def act(self, env, obs):
+        from rl.residual import augment, combine  # pylint: disable=import-outside-toplevel
+        a_ik = self.base.act(env, obs)
+        x = augment(obs, a_ik)
+        x = self.history.reset(x) if self.history.empty else self.history.push(x)
+        a_rl, _ = self.model.predict(x, deterministic=True)
+        return combine(a_ik, a_rl, self.beta)
+
+
+def load_policy(model_path):
+    """ResidualPolicy oder SACPolicy, je nach run.json neben dem Modell (fehlt sie: reines SAC)."""
+    from rl.residual import load_config  # pylint: disable=import-outside-toplevel
+    config = load_config(Path(model_path).resolve().parent)
+    if config and config["residual"]:
+        return ResidualPolicy(model_path, config)
+    return SACPolicy(model_path, history=config["history"] if config else 1)
 
 
 # ==========================================================================
@@ -219,6 +285,8 @@ def run_episode(env, policy, seed, noise_std=0.0, hold=False):
     obs = add_obs_noise(obs, rng, noise_std)
     ee, q, qvel = [env.ee_pos()], [env.data.qpos.copy()], [env.data.qvel.copy()]
     dist, act_time = [info["distance"]], []
+    collided = bool(info.get("collision", False))                   # nur im Hindernis-Env
+    clearance = [info.get("clearance", np.inf)]
 
     t0 = time.perf_counter()
     policy.reset(env, obs)
@@ -234,6 +302,8 @@ def run_episode(env, policy, seed, noise_std=0.0, hold=False):
         q.append(env.data.qpos.copy())
         qvel.append(env.data.qvel.copy())
         dist.append(info["distance"])
+        collided |= bool(info.get("collision", False))
+        clearance.append(info.get("clearance", np.inf))
         if (terminated and not hold) or truncated:
             break
 
@@ -243,6 +313,7 @@ def run_episode(env, policy, seed, noise_std=0.0, hold=False):
         "success": bool(info["is_success"]), "final_dist": info["distance"],
         "threshold": env.success_threshold, "steps": len(act_time), "dt": env.dt,
         "goal_pos": goal_pos, "in_train": in_train,
+        "collided": collided, "min_clearance": float(np.min(clearance)),
     }
 
 
@@ -291,6 +362,9 @@ def compute_metrics(traj):
         "jerk_rms": jerk_rms,
         "compute_ms": 1000 * float(np.mean(act)) if len(act) else np.nan,
         "compute_max_ms": 1000 * float(np.max(act)) if len(act) else np.nan,
+        # Hindernis (Phase 8): Arm hat das Hindernis berührt / kleinster Abstand [m]
+        "collided": traj.get("collided", False),
+        "min_clearance": traj.get("min_clearance", np.inf),
         # fürs Auswerten/Visualisieren (scripts/show_workspace.py), keine Leistungskennzahl
         "in_train": traj.get("in_train", True),
         "goal_x": float(traj["goal_pos"][0]) if "goal_pos" in traj else np.nan,
@@ -308,9 +382,12 @@ def run_benchmark(policies, conditions, n_targets):
     results, example = {}, {}
     for cond in conditions:
         c = CONDITIONS[cond]
-        env = UR5eReachEnv(**c["env"])
+        env = make_env(cond)
         results[cond], example[cond] = {}, {}
         for policy in policies:
+            if not compatible(policy, env):
+                print(f"  {cond:12s} {policy.name:12s} übersprungen (Beobachtung passt nicht)")
+                continue
             t0 = time.perf_counter()
             rows = []
             for i in range(n_targets):
@@ -339,13 +416,14 @@ def summarize(rows):
         "jerk": np.nanmean(col("jerk_rms")),
         "ms": np.mean(col("compute_ms")),
         "ms_max": np.max(col("compute_max_ms")),
+        "collided": np.mean(col("collided")),
     }
 
 
 def print_table(results):
     head = (f"{'Policy':12s} {'Erfolg':>6} {'Abst.med':>9} {'Abst.p90':>9} {'Zeit':>6} "
             f"{'EE-Weg':>7} {'Gerade':>6} {'Gel.weg':>7} {'max qd':>6} {'Ruck':>7} "
-            f"{'ms/Schr':>7} {'ms max':>7}")
+            f"{'ms/Schr':>7} {'ms max':>7} {'Koll.':>6}")
     for cond, per_policy in results.items():
         print(f"\n=== {cond} ===")
         print(head)
@@ -354,10 +432,10 @@ def print_table(results):
             print(f"{name:12s} {s['success']:6.0%} {1000 * s['dist_med']:6.2f} mm "
                   f"{1000 * s['dist_p90']:6.2f} mm {s['time']:5.2f}s {s['ee_path']:6.2f}m "
                   f"{s['straight']:6.2f} {s['joint_path']:7.2f} {s['peak_qvel']:6.2f} "
-                  f"{s['jerk']:7.0f} {s['ms']:7.3f} {s['ms_max']:7.1f}")
+                  f"{s['jerk']:7.0f} {s['ms']:7.3f} {s['ms_max']:7.1f} {s['collided']:6.0%}")
         print_train_split(per_policy)
     print("\nZeit = Mittel nur über erfolgreiche Episoden. Gerade = 1 heißt gerade Linie. "
-          "Ruck in rad/s³ (RMS).")
+          "Ruck in rad/s³ (RMS). Koll. = Anteil Episoden mit Berührung des Hindernisses.")
 
 
 def print_train_split(per_policy):
@@ -413,7 +491,7 @@ def plot(results, example, out_dir, show=True):
         ax.plot(ee[:, 0], ee[:, 1], ee[:, 2], label=name)
     ee0 = next(iter(example[cond].values()))["ee"]
     ax.scatter(*ee0[0], color="k", label="Start")
-    goal = UR5eReachEnv(**CONDITIONS[cond]["env"])
+    goal = make_env(cond)
     goal.reset(seed=SEED_OFFSET)
     ax.scatter(*goal.goal_pos, color="tab:red", s=60, label="Ziel")
     goal.close()
@@ -433,22 +511,25 @@ def main():
     parser.add_argument("--conditions", nargs="+", default=list(CONDITIONS),
                         choices=list(CONDITIONS))
     parser.add_argument("--no-show", action="store_true", help="Plots nur speichern")
+    parser.add_argument("--out", type=Path, default=RESULTS,
+                        help="Ordner für CSV und Plots (Standard: src/compare/results)")
     args = parser.parse_args()
 
     import torch  # pylint: disable=import-outside-toplevel
     torch.set_num_threads(1)     # faire Rechenzeit: IK läuft auch auf einem Kern
 
-    policies = ([OraclePolicy(), IKPolicy(), ClosedLoopIKPolicy()]
-                + [SACPolicy(p) for p in args.models])
+    from compare.obstacle_ik import IKAvoidPolicy  # pylint: disable=import-outside-toplevel
+    policies = ([OraclePolicy(), IKPolicy(), ClosedLoopIKPolicy(), IKAvoidPolicy()]
+                + [load_policy(p) for p in args.models])
     print(f"{args.n} Ziele (Seeds {SEED_OFFSET}-{SEED_OFFSET + args.n - 1}), "
           f"Bedingungen: {', '.join(args.conditions)}")
     results, example = run_benchmark(policies, args.conditions, args.n)
 
     print_table(results)
-    RESULTS.mkdir(exist_ok=True)
-    save_csv(results, RESULTS / "benchmark.csv")
-    plot(results, example, RESULTS, show=not args.no_show)
-    print(f"\nGespeichert in {RESULTS}")
+    args.out.mkdir(parents=True, exist_ok=True)
+    save_csv(results, args.out / "benchmark.csv")
+    plot(results, example, args.out, show=not args.no_show)
+    print(f"\nGespeichert in {args.out}")
 
 
 if __name__ == "__main__":
