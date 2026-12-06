@@ -139,7 +139,7 @@ eval), residual open base 90k, SAC 250k. All three end at 100 %.
 - README: results section from `aggregate.py`, learning-curve plot, hero GIF, video link.
   Then tick boxes 7 and 8.
 
-**H. Obstacle β sweep**: started 2026-12-06 (seed 0, *without* DR: SAC 500k, β 0.1 / 0.3 / 1.0 at 300k, 3 threads each; logs in `runs/train_obst_*.log`)
+**H. Obstacle β sweep**: started 2026-12-06 and **stopped after a few minutes** (training can't resume: delete the partial `runs/obst_*` folders and restart). Planned: seed 0, *without* DR: SAC 500k, β 0.1 / 0.3 / 1.0 at 300k, `--threads 3` each
 - Seed 0 for SAC from scratch (500k) and residual β = 0.1 / 0.3 / 1.0 (300k each). Commands
   are in 1.8b. Decide whether to add `--randomize --history 4`: it made the reach residual
   robust, but it confounds the β comparison. Recommendation: β sweep **without** DR first, then
