@@ -31,7 +31,7 @@ import numpy as np
 from envs.ur5e_reach_env import HOME, SCENE
 from kinematics.fk import fk
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 CSV_PATH = ROOT / "src/compare/results/benchmark.csv"
 TRAIN_RANGE = 0.8                   # goal_range im Training
 MIN_GOAL_Z = 0.15                   # wie in UR5eReachEnv._sample_goal

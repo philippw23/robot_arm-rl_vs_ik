@@ -8,12 +8,14 @@ Fülle die Stellen mit TODO aus. Die erwarteten Werte stehen in den Kommentaren,
 damit du dein Ergebnis prüfen kannst.
 """
 
+from pathlib import Path
+
 import numpy as np
 import mujoco
 
 np.set_printoptions(precision=4, suppress=True)
 
-SCENE = "assets/universal_robots_ur5e/scene.xml"
+SCENE = str(Path(__file__).resolve().parents[2] / "assets/universal_robots_ur5e/scene.xml")
 
 # --------------------------------------------------------------------------
 # 1. Modell laden und Grundgrößen ausgeben

@@ -21,6 +21,7 @@ Danach: 3D-Plot beider Pfade + Tracking-Fehler über die Zeit.
 
 import sys
 import time
+from pathlib import Path
 
 import numpy as np
 import matplotlib.pyplot as plt
@@ -30,7 +31,7 @@ import mujoco.viewer
 from kinematics.fk import fk
 from planning.trajectory import joint_trajectory, cartesian_trajectory
 
-SCENE = "assets/universal_robots_ur5e/scene.xml"
+SCENE = str(Path(__file__).resolve().parents[2] / "assets/universal_robots_ur5e/scene.xml")
 HOME = np.array([-np.pi / 2, -np.pi / 2, np.pi / 2, -np.pi / 2, -np.pi / 2, 0.0])
 
 # Startposition (Gelenkwinkel): die "home"-Pose

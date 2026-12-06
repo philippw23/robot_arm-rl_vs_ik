@@ -1,6 +1,6 @@
 # Phase 8: Finish, Video, LinkedIn Post
 
-Status as of 2026-11-27. Three parts: (1) what still needs to be done, (2) a storyboard for
+Status as of 2026-12-06 (plan for the remaining work: section 1.0). Three parts: (1) what still needs to be done, (2) a storyboard for
 the comparison video, (3) a draft LinkedIn post. The tasks are written as exercises with
 hints, in the same style as the other phases.
 
@@ -14,8 +14,9 @@ hints, in the same style as the other phases.
 | 3 IK | 🟡 numerical only | `ik_numerical.py`. **Analytical UR IK (3a, 8 solutions) is missing** |
 | 4 Trajectory | ✅ done | `planning/trajectory.py`, `docs/phase4_results.md` |
 | 5 Gym env | ✅ done | `envs/ur5e_reach_env.py`, tests |
-| 6 RL agent | 🟡 one seed | `runs/sac_seed0` (1M steps, 95 % at 220k, 100 % from ~410k). `sac_seed0_1…4` contain only TensorBoard logs, no models. **The checkpoint asks for ≥ 3 seeds** |
-| 7 Comparison | 🟡 measured, not written up | `benchmark.csv`: 6 conditions × 4 policies × 200 targets. **Missing: `docs/phase7_results.md`, answers to Exercise 6, multiple seeds** |
+| 6 RL agent | ✅ 3 seeds | `runs/sac_seed0…2` (1M steps each). Learning-curve plot over seeds still missing |
+| 7 Comparison | 🟡 measured, not written up | 3-seed numbers are in the README, but the committed `benchmark.csv` still holds only the seed-0 run (no residual, no obstacle). **Missing: `docs/phase7_results.md`, answers to Exercise 6** |
+| 8 Extensions | 🟡 residual done, obstacles untrained | Residual RL (open + closed base, DR + history, 3 seeds) ✅. Obstacle env + `IK avoid` ✅, β sweep not trained |
 | ROADMAP checklist | ❌ nothing ticked | |
 
 ### Results so far (seed 0, 200 targets per condition)
@@ -41,10 +42,111 @@ and a constant compute time; its costs are jerk, precision, and leaving its trai
 
 ## 1. To do (in priority order)
 
-### 1.1 Bug: `show_workspace.py` can't find the CSV anymore ⚠️
-Since the move to `src/`, `ROOT = Path(__file__).resolve().parents[1]` points to `src/`, so
-`CSV_PATH` becomes `src/src/compare/results/benchmark.csv`. Compare with how `train.py` fixed
-this in the same commit (`parents[2]`). Only `--no-results` still works.
+### 1.0 Plan for the remaining work (2026-12-06)
+
+Fixed on 2026-12-06 (bugs left over from the move to `src/`):
+- `show_workspace.py`: `ROOT` used `parents[1]` → looked for `src/src/compare/results/benchmark.csv`. Now `parents[2]`.
+- `explore_model.py`, `run_trajectory.py`: scene path relative to the *current folder*, so they
+  only worked when started from the repo root. Now anchored to the file like the envs.
+- The editable install (`pip install -e .`) still mapped the packages to the old top-level
+  folders, so every `python src/scripts/...` call failed with `No module named 'envs'` (pytest
+  hid this via `pythonpath = ["src"]`). Reinstalled; it now points at `src/`. **After moving
+  packages, always rerun `pip install -e .`.**
+
+Work packages, in order. Compute-heavy steps run in the background while the others go on.
+
+| # | Package | Output | Effort | Depends on |
+|---|---|---|---|---|
+| A | Housekeeping | clean `runs/`, ROADMAP boxes | 15 min | – |
+| B | One benchmark as the single source of truth | `benchmark.csv` with all 9 models, `compare/aggregate.py` | ~1 h + run time | – |
+| C | Learning curves over seeds | `learning_curves.png` | 1 h | – |
+| D | Push condition (1.6) | condition `push` in the benchmark, measured | 2 h | – |
+| E | Workspace images (1.4) | triptych, point cloud, far-hull image | 2 h | – |
+| F | Video script (1.5) | `src/scripts/render_video.py`, 3–4 clips | 4 h | B, D |
+| G | Write-up (1.7) | `docs/phase7_results.md`, README update | 2 h + your answers | B, C |
+| H | Obstacle β sweep (1.8b) | 4 runs seed 0, then seeds for the best | background, ~1 day | – |
+| I | Posts | post 1 (A–G), post 2 (residual), post 3 (H) | – | see column |
+
+**A. Housekeeping**
+- `runs/`: the `_1`/`_2` folders are SB3's TensorBoard logs, *not* all aborted runs. Delete only
+  the aborted ones: `sac_seed0_1`, `_2`, `_3` (2–57 KB, a few minutes each) and
+  `residual_closed_b0.5_dr_h4_seed0_1` (10 KB). Keep `sac_seed0_4` (4 MB, the real 1M-step log)
+  and every other `_1`/`_2`. Move the two 60k test runs (`residual_open_*_seed99`) to
+  `runs/_archive/` so globs like `runs/residual_*` only hit the final models.
+- Tick ROADMAP boxes 0, 1, 2, 4, 5, 6. Leave 3 (analytical IK missing), 7 and 8 open until G.
+
+**B. One benchmark as the single source of truth**
+- Today the README numbers come from runs whose CSV was overwritten. Rerun once, all
+  conditions, 200 targets, all 9 models (`sac_seed*`, `residual_open_*_seed*`,
+  `residual_closed_*_seed*`) and commit the CSV. Every number in the README, the results doc
+  and the posts must be reproducible from that one file.
+- New `src/compare/aggregate.py`: reads the CSV, groups policies by name without `_seedN`,
+  prints mean ± std [min–max] over seeds as a Markdown table (success, time, median error,
+  jerk, ms/step). It writes the README tables, so nobody copies numbers by hand.
+- `obstacle` joins in H (only the obstacle models fit its 28-value observation).
+
+**C. Learning curves**: `src/scripts/plot_learning_curves.py`
+- Reads `evaluations.npz` (`timesteps`, `successes`), one line per group (SAC, residual open,
+  residual closed), mean ± std band over 3 seeds, log-scaled x-axis (10k → 1M), since the
+  residual starts at ~100 % and SAC needs ~200k.
+- Caveat to write next to it: residual evals are *randomized* (DR), SAC's are not, so the
+  curves show sample efficiency, not equal difficulty.
+- This plot is the core of post 2 ("100 % from the first evaluation vs. 220k steps").
+
+**D. Push condition**
+- `CONDITIONS["push"] = {..., "push": {"step": 10, "steps": 5, "force": F}}`; `run_episode`
+  sets `env.data.xfrc_applied[wrist_3_body, :3]` for steps 10–14 (0.1 s, mid-motion), then
+  clears it. Direction: perpendicular to start → goal, random sign from the target seed, so
+  every policy gets the same push.
+- Calibrate F so the ee is pushed ~5 cm off its path (print the displacement for 20 targets).
+- **Check the hypothesis before building the video on it.** The actions are joint *position*
+  set-points, so the servos themselves are feedback: open-loop IK probably pulls back to its
+  planned joint path after a short push, and all policies pass. If so, that is a result too
+  ("joint-level feedback already handles pushes; open-loop IK fails on *model* errors"). Then
+  the hero scene for the video is `no_gravcomp` (open-loop IK sags below the goal, closed-loop
+  IK and SAC don't), not `push`.
+- Tests: push is zero outside the window; same push for every policy.
+
+**E. Workspace images**: extend `show_workspace.py` (exercise ideas 1, 2, 3, 5 from 1.4)
+- `--views`: three cameras (oblique, side `elevation 0`, top) in one `subplots` figure.
+- `--cloud N`: N training goals as 3 mm dots colored by z, `Renderer(max_geom=...)` raised.
+- `--far-hull`: second hull for `goal_range = 1.2` in blue; `--outside-only` shows only the
+  `far` targets outside the training hull, green/red.
+- The orbit clip (idea 4) comes in F, using the same scene code.
+
+**F. Video script**: `src/scripts/render_video.py`
+- Setup: `imageio[ffmpeg]` in `requirements.txt`, `<visual><global offwidth="1080"
+  offheight="1080"/>` in `scene_reach.xml`.
+- `record_episode(cond, policy, target_index)`: the benchmark's `make_env`, policy classes and
+  seeds, `env.render()` after each step → exactly what was measured. Trail of ee spheres,
+  Pillow overlay (policy, t, distance in mm), fixed camera, 50 fps.
+- `side_by_side(...)`: N panels, same target, `np.hstack`, the shorter episode padded.
+- **No cherry-picking:** choose `target_index` by a rule from the CSV (e.g. the first target
+  where every policy shows its typical result for that condition) and write the rule in the
+  video description.
+- Clips: (1) nominal: IK closed vs SAC (speed vs smoothness), (2) hero: D's result, IK open vs
+  IK closed vs SAC, (3) far: SAC misses, residual closed hits, (4) workspace orbit.
+
+**G. Write-up**
+- `docs/phase7_results.md`: tables from `aggregate.py`, plots from B, C, E, conclusion in 5 sentences.
+- **Exercise 6 answers are yours to write** (learning part of Phase 7). I'll put in the
+  questions with the matching numbers next to each, so you only need to write the reasoning.
+- README: results section from `aggregate.py`, learning-curve plot, hero GIF, video link.
+  Then tick boxes 7 and 8.
+
+**H. Obstacle β sweep**: start right away, it runs on its own
+- Seed 0 for SAC from scratch (500k) and residual β = 0.1 / 0.3 / 1.0 (300k each). Commands
+  are in 1.8b. Decide whether to add `--randomize --history 4`: it made the reach residual
+  robust, but it confounds the β comparison. Recommendation: β sweep **without** DR first, then
+  the best β with DR.
+- Then 2 more seeds for the best β and for SAC, `--conditions obstacle` benchmark, the target
+  being `IK avoid`'s 90 % success / 2 % collisions.
+
+**I. Posts**: post 1 after G (IK vs RL, open- vs closed-loop, hero clip); post 2 residual
+(data ready, needs C and clip 3); post 3 obstacles after H.
+
+Still optional (1.9): analytical IK (Phase 3a: a learning exercise, so yours), the `hold`
+reward ablation, singularity targets.
 
 ### 1.2 Train two more seeds (Phase 6 checkpoint)
 ```powershell
