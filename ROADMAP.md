@@ -12,13 +12,13 @@ train an RL policy for the same task, and compare both approaches fairly.
 
 ## Progress checklist
 
-- [ ] Phase 0: Setup and MuJoCo basics
-- [ ] Phase 1: Forward kinematics
-- [ ] Phase 2: Jacobian and singularities
+- [x] Phase 0: Setup and MuJoCo basics
+- [x] Phase 1: Forward kinematics
+- [x] Phase 2: Jacobian and singularities
 - [ ] Phase 3: IK solvers (analytical + numerical)
-- [ ] Phase 4: Trajectory from start to goal
-- [ ] Phase 5: Gymnasium environment
-- [ ] Phase 6: RL agent
+- [x] Phase 4: Trajectory from start to goal
+- [x] Phase 5: Gymnasium environment
+- [x] Phase 6: RL agent
 - [ ] Phase 7: Comparison and write-up
 - [ ] Phase 8: Finish, video, LinkedIn post ([docs/phase8_showcase.md](docs/phase8_showcase.md))
 

@@ -67,7 +67,7 @@ Work packages, in order. Compute-heavy steps run in the background while the oth
 | H | Obstacle β sweep (1.8b) | 4 runs seed 0, then seeds for the best | background, ~1 day | – |
 | I | Posts | post 1 (A–G), post 2 (residual), post 3 (H) | – | see column |
 
-**A. Housekeeping**
+**A. Housekeeping** ✅ (2026-12-06)
 - `runs/`: the `_1`/`_2` folders are SB3's TensorBoard logs, *not* all aborted runs. Delete only
   the aborted ones: `sac_seed0_1`, `_2`, `_3` (2–57 KB, a few minutes each) and
   `residual_closed_b0.5_dr_h4_seed0_1` (10 KB). Keep `sac_seed0_4` (4 MB, the real 1M-step log)
@@ -75,7 +75,10 @@ Work packages, in order. Compute-heavy steps run in the background while the oth
   `runs/_archive/` so globs like `runs/residual_*` only hit the final models.
 - Tick ROADMAP boxes 0, 1, 2, 4, 5, 6. Leave 3 (analytical IK missing), 7 and 8 open until G.
 
-**B. One benchmark as the single source of truth**
+**B. One benchmark as the single source of truth** 🟡 tool done, final run pending
+Status: [`src/compare/aggregate.py`](../src/compare/aggregate.py) + [`tests/test_aggregate.py`](../tests/test_aggregate.py)
+done (`python -m compare.aggregate`). The final run waits until the obstacle trainings (H) are
+finished: `ms / step` is only fair on an idle machine.
 - Today the README numbers come from runs whose CSV was overwritten. Rerun once, all
   conditions, 200 targets, all 9 models (`sac_seed*`, `residual_open_*_seed*`,
   `residual_closed_*_seed*`) and commit the CSV. Every number in the README, the results doc
@@ -85,7 +88,9 @@ Work packages, in order. Compute-heavy steps run in the background while the oth
   jerk, ms/step). It writes the README tables, so nobody copies numbers by hand.
 - `obstacle` joins in H (only the obstacle models fit its 28-value observation).
 
-**C. Learning curves**: `src/scripts/plot_learning_curves.py`
+**C. Learning curves** ✅ (2026-12-06): [`src/scripts/plot_learning_curves.py`](../src/scripts/plot_learning_curves.py) → `src/compare/results/learning_curves.png`
+Result (mean over 3 seeds, first eval ≥ 95 %): residual closed base **10k** steps (100 % at every
+eval), residual open base 90k, SAC 250k. All three end at 100 %.
 - Reads `evaluations.npz` (`timesteps`, `successes`), one line per group (SAC, residual open,
   residual closed), mean ± std band over 3 seeds, log-scaled x-axis (10k → 1M), since the
   residual starts at ~100 % and SAC needs ~200k.
@@ -134,7 +139,7 @@ Work packages, in order. Compute-heavy steps run in the background while the oth
 - README: results section from `aggregate.py`, learning-curve plot, hero GIF, video link.
   Then tick boxes 7 and 8.
 
-**H. Obstacle β sweep**: start right away, it runs on its own
+**H. Obstacle β sweep**: started 2026-12-06 (seed 0, *without* DR: SAC 500k, β 0.1 / 0.3 / 1.0 at 300k, 3 threads each; logs in `runs/train_obst_*.log`)
 - Seed 0 for SAC from scratch (500k) and residual β = 0.1 / 0.3 / 1.0 (300k each). Commands
   are in 1.8b. Decide whether to add `--randomize --history 4`: it made the reach residual
   robust, but it confounds the β comparison. Recommendation: β sweep **without** DR first, then
