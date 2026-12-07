@@ -17,6 +17,19 @@ Ausführen:
   python src/scripts/show_workspace.py --policy "IK open" --condition no_gravcomp
   python src/scripts/show_workspace.py --png src/compare/results/workspace.png
   python src/scripts/show_workspace.py --no-results                 (nur die Hülle)
+
+Phase 8 (Bilder für Doku und Posts, alle mit --png):
+  --views          drei Ansichten nebeneinander (schräg, Seite, oben)
+  --cloud 4000     Trainingsziele als Punktwolke, nach Höhe eingefärbt (ersetzt die Hülle)
+  --far-hull       zweite, blaue Hülle für die Ziele der Bedingung far (goal_range 1.2)
+  --outside-only   nur Benchmark-Ziele außerhalb der gelben Hülle zeigen
+  --plain-floor    hellgrauer Boden statt Schachbrett, --alpha Deckkraft der Hülle
+  python src/scripts/show_workspace.py --no-results --views --plain-floor --alpha 0.3 \\
+      --png src/compare/results/workspace_views.png
+  python src/scripts/show_workspace.py --no-results --cloud 4000 --plain-floor \\
+      --png src/compare/results/workspace_cloud.png
+  python src/scripts/show_workspace.py --far-hull --outside-only --plain-floor --alpha 0.3 \\
+      --distance 2.8 --png src/compare/results/workspace_far.png
 """
 
 import argparse
@@ -34,10 +47,14 @@ from kinematics.fk import fk
 ROOT = Path(__file__).resolve().parents[2]
 CSV_PATH = ROOT / "src/compare/results/benchmark.csv"
 TRAIN_RANGE = 0.8                   # goal_range im Training
+FAR_RANGE = 1.2                     # goal_range der Benchmark-Bedingung far
 MIN_GOAL_Z = 0.15                   # wie in UR5eReachEnv._sample_goal
 CLOUD_SEED = 50_000                 # eigene Seeds, nicht Training/Evaluation/Benchmark
 
 RGBA_HULL = [1.0, 0.75, 0.1, 0.22]
+RGBA_FAR_HULL = [0.2, 0.45, 1.0, 0.12]
+RGBA_FLOOR = [0.85, 0.85, 0.85, 1.0]
+VIEWS = [("oblique", 135, -25), ("side", 90, 0), ("top", 90, -89)]   # (Name, Azimut, Elevation)
 RGBA_HIT = [0.1, 0.8, 0.2, 0.8]
 RGBA_MISS = [0.9, 0.1, 0.1, 1.0]
 
@@ -45,12 +62,12 @@ RGBA_MISS = [0.9, 0.1, 0.1, 1.0]
 # ==========================================================================
 # Hülle des Trainingsbereichs
 # ==========================================================================
-def sample_training_goals(n, seed=CLOUD_SEED):
-    """n Zielpositionen wie in UR5eReachEnv._sample_goal mit goal_range = TRAIN_RANGE."""
+def sample_training_goals(n, seed=CLOUD_SEED, goal_range=TRAIN_RANGE):
+    """n Zielpositionen wie in UR5eReachEnv._sample_goal (Standard: goal_range des Trainings)."""
     rng = np.random.default_rng(seed)
     goals = []
     while len(goals) < n:
-        p = fk(HOME + rng.uniform(-TRAIN_RANGE, TRAIN_RANGE, 6))[:3, 3]
+        p = fk(HOME + rng.uniform(-goal_range, goal_range, 6))[:3, 3]
         if p[2] > MIN_GOAL_Z:
             goals.append(p)
     return np.array(goals)
@@ -122,23 +139,50 @@ def surface_nets(dens, level, lo, cell):
     return lo + (np.array(verts) + 0.5) * cell, np.array(faces)
 
 
-def training_hull(n=20_000, cell=0.02, sigma_cells=1.5, coverage=0.97):
+class Hull:
+    """Hülle, die coverage der Ziele einschließt: Dreiecksnetz (mesh) und Test, ob Punkte
+    innerhalb liegen (contains), beides aus derselben Dichte und Schwelle."""
+
+    def __init__(self, n=20_000, cell=0.02, sigma_cells=1.5, coverage=0.97,
+                 goal_range=TRAIN_RANGE):
+        goals = sample_training_goals(n, goal_range=goal_range)
+        self.cell = cell
+        self.dens, self.lo = density_grid(goals, cell, sigma_cells)
+        self.level = np.quantile(self.dens[self._index(goals)], 1 - coverage)
+
+    def _index(self, points):
+        return tuple(np.floor((np.asarray(points) - self.lo) / self.cell).astype(int).T)
+
+    def mesh(self):
+        return surface_nets(self.dens, self.level, self.lo, self.cell)
+
+    def contains(self, points):
+        """Bool pro Punkt: liegt er in der Hülle? Punkte außerhalb des Gitters: False."""
+        idx = np.floor((np.asarray(points) - self.lo) / self.cell).astype(int)
+        valid = np.all((idx >= 0) & (idx < self.dens.shape), axis=1)
+        out = np.zeros(len(idx), dtype=bool)
+        out[valid] = self.dens[tuple(idx[valid].T)] > self.level
+        return out
+
+
+def training_hull(coverage=0.97, goal_range=TRAIN_RANGE):
     """Vertices und Dreiecke der Hülle, die coverage der Trainingsziele einschließt."""
-    goals = sample_training_goals(n)
-    dens, lo = density_grid(goals, cell, sigma_cells)
-    at_goals = dens[tuple(np.floor((goals - lo) / cell).astype(int).T)]
-    level = np.quantile(at_goals, 1 - coverage)
-    return surface_nets(dens, level, lo, cell)
+    return Hull(coverage=coverage, goal_range=goal_range).mesh()
 
 
-def build_model(hull):
-    """UR5e-Szene plus Hülle als Mesh (nur Anzeige: keine Kollision, keine Masse)."""
+def build_model(hulls, plain_floor=False):
+    """UR5e-Szene plus Hüllen als Meshes (nur Anzeige: keine Kollision, keine Masse).
+    hulls: Liste von (name, (verts, faces), rgba)."""
     spec = mujoco.MjSpec.from_file(SCENE)
-    verts, faces = hull
-    spec.add_mesh(name="training_hull", uservert=verts.flatten().tolist(),
-                  userface=faces.flatten().tolist())
-    spec.worldbody.add_geom(type=mujoco.mjtGeom.mjGEOM_MESH, meshname="training_hull",
-                            rgba=RGBA_HULL, contype=0, conaffinity=0)
+    for name, (verts, faces), rgba in hulls:
+        spec.add_mesh(name=name, uservert=verts.flatten().tolist(),
+                      userface=faces.flatten().tolist())
+        spec.worldbody.add_geom(type=mujoco.mjtGeom.mjGEOM_MESH, meshname=name,
+                                rgba=rgba, contype=0, conaffinity=0)
+    if plain_floor:                 # Schachbrett mischt sich sonst mit der transparenten Hülle
+        floor = spec.geom("floor")
+        floor.material = ""
+        floor.rgba = RGBA_FLOOR
     spec.visual.global_.offwidth = spec.visual.global_.offheight = 1080
     return spec.compile()
 
@@ -162,14 +206,17 @@ def load_results(condition, policy):
 
 
 def add_spheres(scene, points, radius, rgba):
-    """Kugeln an die Szene anhängen (nur Anzeige: keine Masse, keine Kollision)."""
-    for p in points:
+    """Kugeln an die Szene anhängen (nur Anzeige: keine Masse, keine Kollision).
+    rgba: eine Farbe für alle oder ein Array mit einer Farbe pro Punkt."""
+    rgba = np.asarray(rgba, dtype=np.float32)
+    colors = rgba if rgba.ndim == 2 else np.broadcast_to(rgba, (len(points), 4))
+    for p, c in zip(points, colors):
         if scene.ngeom >= scene.maxgeom:
             print("Warnung: maxgeom erreicht, nicht alle Punkte gezeichnet")
             return
         mujoco.mjv_initGeom(scene.geoms[scene.ngeom], type=mujoco.mjtGeom.mjGEOM_SPHERE,
                             size=[radius, 0, 0], pos=np.asarray(p, dtype=float),
-                            mat=np.eye(3).flatten(), rgba=np.array(rgba, dtype=np.float32))
+                            mat=np.eye(3).flatten(), rgba=np.array(c, dtype=np.float32))
         scene.ngeom += 1
 
 
@@ -179,12 +226,51 @@ def no_clutter(scene):
     scene.flags[mujoco.mjtRndFlag.mjRND_REFLECTION] = 0
 
 
-def make_camera(args):
+def make_camera(args, azimuth=None, elevation=None):
     cam = mujoco.MjvCamera()
     cam.type = mujoco.mjtCamera.mjCAMERA_FREE
     cam.lookat[:] = [0.0, 0.25, 0.35]
-    cam.distance, cam.azimuth, cam.elevation = args.distance, args.azimuth, args.elevation
+    cam.distance = args.distance
+    cam.azimuth = args.azimuth if azimuth is None else azimuth
+    cam.elevation = args.elevation if elevation is None else elevation
     return cam
+
+
+def cloud_markers(n):
+    """n Trainingsziele als kleine Punkte, Farbe nach Höhe z (viridis): zeigt, wo Ziele
+    häufig waren (dichter Kern) und wo selten (Rand), was eine Hülle versteckt."""
+    import matplotlib  # pylint: disable=import-outside-toplevel
+    goals = sample_training_goals(n, seed=CLOUD_SEED + 1)
+    z = (goals[:, 2] - goals[:, 2].min()) / np.ptp(goals[:, 2])
+    colors = matplotlib.colormaps["viridis"](z)
+    colors[:, 3] = 0.9
+    return [(goals, 0.0035, colors)]
+
+
+def render(model, data, cam, markers, size=1080):
+    """Ein Standbild (H, W, 3) mit den Markern. max_geom reicht auch für große Punktwolken."""
+    n_markers = sum(len(pts) for pts, _, _ in markers)
+    renderer = mujoco.Renderer(model, size, size, max_geom=10_000 + n_markers)
+    renderer.update_scene(data, camera=cam)
+    no_clutter(renderer.scene)
+    for pts, r, rgba in markers:
+        add_spheres(renderer.scene, pts, r, rgba)
+    img = renderer.render()
+    renderer.close()
+    return img
+
+
+def save_views(model, data, args, markers, path):
+    """Drei Ansichten nebeneinander: schräg, Seite (Höhe, z > 0.15 m), oben (Grundfläche)."""
+    import matplotlib.pyplot as plt  # pylint: disable=import-outside-toplevel
+    fig, axes = plt.subplots(1, len(VIEWS), figsize=(6 * len(VIEWS), 6.4))
+    for ax, (name, az, el) in zip(axes, VIEWS):
+        ax.imshow(render(model, data, make_camera(args, az, el), markers, size=900))
+        ax.set_title(name, fontsize=16)
+        ax.axis("off")
+    fig.tight_layout()
+    fig.savefig(path, dpi=100)
+    plt.close(fig)
 
 
 def main():
@@ -199,28 +285,49 @@ def main():
     parser.add_argument("--azimuth", type=float, default=135)
     parser.add_argument("--elevation", type=float, default=-25)
     parser.add_argument("--distance", type=float, default=2.2)
+    parser.add_argument("--views", action="store_true", help="drei Ansichten (nur mit --png)")
+    parser.add_argument("--cloud", type=int, default=0, help="N Trainingsziele als Punktwolke")
+    parser.add_argument("--far-hull", action="store_true", help="blaue Hülle für die far-Ziele")
+    parser.add_argument("--outside-only", action="store_true",
+                        help="nur Benchmark-Ziele außerhalb der gelben Hülle")
+    parser.add_argument("--plain-floor", action="store_true", help="hellgrauer Boden")
+    parser.add_argument("--alpha", type=float, default=RGBA_HULL[3], help="Deckkraft der Hülle")
     args = parser.parse_args()
+    if args.views and not args.png:
+        parser.error("--views braucht --png")
 
-    model = build_model(training_hull(coverage=args.coverage))
+    train_hull = Hull(coverage=args.coverage)
+    hulls = []
+    if not args.cloud:              # die Punktwolke ersetzt die gelbe Hülle
+        hulls.append(("training_hull", train_hull.mesh(), RGBA_HULL[:3] + [args.alpha]))
+    if args.far_hull:
+        hulls.append(("far_hull", training_hull(coverage=args.coverage, goal_range=FAR_RANGE),
+                      RGBA_FAR_HULL))
+    model = build_model(hulls, plain_floor=args.plain_floor)
     data = mujoco.MjData(model)
     data.qpos[:] = HOME
     data.mocap_pos[0] = [0, 0, -5]          # rote Zielkugel aus dem Bild schieben
     mujoco.mj_forward(model, data)
 
-    markers = []
+    markers = cloud_markers(args.cloud) if args.cloud else []
     if not args.no_results:
         pts, ok = load_results(args.condition, args.policy)
-        markers = [(pts[ok], 0.010, RGBA_HIT), (pts[~ok], 0.016, RGBA_MISS)]
-        print(f"{args.policy} / {args.condition}: {ok.sum()} getroffen, {(~ok).sum()} verfehlt")
+        # "im Trainingsbereich" hier räumlich (in der gelben Hülle), nicht wie im Benchmark
+        # über die Gelenkwinkel des Ziels: nur so passt der Filter zum Bild
+        inside = train_hull.contains(pts)
+        print(f"{args.policy} / {args.condition}: {ok.sum()} von {len(ok)} getroffen; "
+              f"in der Hülle {ok[inside].mean():.0%} von {inside.sum()}, "
+              f"außerhalb {ok[~inside].mean():.0%} von {(~inside).sum()}")
+        if args.outside_only:
+            pts, ok = pts[~inside], ok[~inside]
+        markers += [(pts[ok], 0.010, RGBA_HIT), (pts[~ok], 0.016, RGBA_MISS)]
 
     if args.png:
-        renderer = mujoco.Renderer(model, 1080, 1080)
-        renderer.update_scene(data, camera=make_camera(args))
-        no_clutter(renderer.scene)
-        for pts, r, rgba in markers:
-            add_spheres(renderer.scene, pts, r, rgba)
-        import matplotlib.pyplot as plt  # pylint: disable=import-outside-toplevel
-        plt.imsave(args.png, renderer.render())
+        if args.views:
+            save_views(model, data, args, markers, args.png)
+        else:
+            import matplotlib.pyplot as plt  # pylint: disable=import-outside-toplevel
+            plt.imsave(args.png, render(model, data, make_camera(args), markers))
         print(f"Gespeichert: {args.png}")
         return
 

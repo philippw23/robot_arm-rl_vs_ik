@@ -31,6 +31,8 @@ from kinematics.jacobian import jacobian_geometric
 N_TARGETS = 200
 SEED_OFFSET = 20_000          # weder Training (0 …) noch evaluate.py (10 000 …)
 RESULTS = Path(__file__).resolve().parent / "results"
+PUSH_FORCE = 400.0            # [N] auf wrist_3_link, 0.1 s lang: Median ~4 cm Auslenkung (IK open, 20 Ziele);
+                              # ab ~350 N sättigen die Handgelenk-Motoren (28 Nm), Ausreißer bis ~27 cm
 TRAIN_GOAL_RANGE = 0.8        # goal_range im Training: Ziel "im Trainingsbereich", wenn alle
                               # Gelenke des Ziels innerhalb HOME ± 0.8 rad liegen
 
@@ -48,6 +50,10 @@ CONDITIONS = {
     # Phase 8: Kugel zwischen Start und Ziel (envs/ur5e_obstacle_env.py). Beobachtung 28 statt 21
     # Werte: Policies, die dafür nicht gemacht sind (SAC ohne Hindernis), werden übersprungen.
     "obstacle":    {"env": {}, "noise": 0.0, "hold": False, "obstacle": True},
+    # Phase 8: Stoß auf das Handgelenk mitten in der Fahrt (siehe push_force). hold, damit
+    # gemessen wird, ob die Policy danach wieder am Ziel ankommt und dort bleibt.
+    "push":        {"env": {}, "noise": 0.0, "hold": True,
+                    "push": {"step": 10, "steps": 5, "force": PUSH_FORCE}},
 }
 
 
@@ -265,11 +271,23 @@ def add_obs_noise(obs, rng, std):
 # ==========================================================================
 # Eine Episode aufzeichnen (fertig)
 # ==========================================================================
-def run_episode(env, policy, seed, noise_std=0.0, hold=False):
+def push_force(start, goal, seed, force):
+    """Kraftvektor des Stoßes: waagerecht und senkrecht zur Linie Start → Ziel, Richtung je nach
+    Seed (gerade: links, ungerade: rechts). Hängt nur von Ziel und Seed ab, nicht von der Policy:
+    alle Policies bekommen denselben Stoß."""
+    d = np.cross(goal - start, [0.0, 0.0, 1.0])
+    n = np.linalg.norm(d)
+    d = d / n if n > 1e-6 else np.array([1.0, 0.0, 0.0])   # Ziel senkrecht über/unter dem Start
+    return force * d * (1.0 if seed % 2 == 0 else -1.0)
+
+
+def run_episode(env, policy, seed, noise_std=0.0, hold=False, push=None):
     """Spielt eine Episode und zeichnet alles auf, was die Metriken brauchen.
 
     hold=False: Ende bei Erfolg oder Zeitlimit (wie im Training).
     hold=True:  terminated wird ignoriert, die Episode läuft immer max_steps Schritte.
+    push:       None oder {"step", "steps", "force"}: von Schritt step an für steps Schritte
+                eine Kraft auf wrist_3_link (env.data.xfrc_applied), Richtung aus push_force.
 
     Returns: dict mit
         ee (T+1, 3), q (T+1, 6), qvel (T+1, 6)   Zustände, inklusive Startzustand
@@ -292,7 +310,14 @@ def run_episode(env, policy, seed, noise_std=0.0, hold=False):
     policy.reset(env, obs)
     reset_time = time.perf_counter() - t0
 
-    for _ in range(env.max_steps):
+    if push is not None:
+        push_body = env.model.body("wrist_3_link").id
+        push_vec = push_force(ee[0], goal_pos, seed, push["force"])
+
+    for k in range(env.max_steps):
+        if push is not None:            # nur Physik: die Policy erfährt davon nichts
+            active = push["step"] <= k < push["step"] + push["steps"]
+            env.data.xfrc_applied[push_body, :3] = push_vec if active else 0.0
         t0 = time.perf_counter()
         action = policy.act(env, obs)
         act_time.append(time.perf_counter() - t0)
@@ -391,7 +416,8 @@ def run_benchmark(policies, conditions, n_targets):
             t0 = time.perf_counter()
             rows = []
             for i in range(n_targets):
-                traj = run_episode(env, policy, SEED_OFFSET + i, c["noise"], c["hold"])
+                traj = run_episode(env, policy, SEED_OFFSET + i, c["noise"], c["hold"],
+                                   c.get("push"))
                 if i == 0:
                     example[cond][policy.name] = traj
                 rows.append(compute_metrics(traj))
