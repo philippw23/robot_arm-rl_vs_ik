@@ -7,3 +7,4 @@ stable-baselines3     # brings PyTorch (CPU build on Windows)
 tensorboard
 tqdm                  # progress bar for model.learn(progress_bar=True)
 rich
+imageio[ffmpeg]       # MP4 export for src/scripts/render_video.py (ffmpeg binary included)

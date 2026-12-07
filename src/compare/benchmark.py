@@ -281,13 +281,16 @@ def push_force(start, goal, seed, force):
     return force * d * (1.0 if seed % 2 == 0 else -1.0)
 
 
-def run_episode(env, policy, seed, noise_std=0.0, hold=False, push=None):
+def run_episode(env, policy, seed, noise_std=0.0, hold=False, push=None, on_step=None):
     """Spielt eine Episode und zeichnet alles auf, was die Metriken brauchen.
 
     hold=False: Ende bei Erfolg oder Zeitlimit (wie im Training).
     hold=True:  terminated wird ignoriert, die Episode läuft immer max_steps Schritte.
     push:       None oder {"step", "steps", "force"}: von Schritt step an für steps Schritte
                 eine Kraft auf wrist_3_link (env.data.xfrc_applied), Richtung aus push_force.
+    on_step:    None oder Funktion on_step(env, k, distance), aufgerufen nach dem Reset (k = 0)
+                und nach jedem Schritt (k = 1, 2, …). Für scripts/render_video.py: das Video
+                zeigt so genau die Episode, die der Benchmark misst. Zählt nicht zur Rechenzeit.
 
     Returns: dict mit
         ee (T+1, 3), q (T+1, 6), qvel (T+1, 6)   Zustände, inklusive Startzustand
@@ -313,6 +316,8 @@ def run_episode(env, policy, seed, noise_std=0.0, hold=False, push=None):
     if push is not None:
         push_body = env.model.body("wrist_3_link").id
         push_vec = push_force(ee[0], goal_pos, seed, push["force"])
+    if on_step is not None:
+        on_step(env, 0, dist[0])
 
     for k in range(env.max_steps):
         if push is not None:            # nur Physik: die Policy erfährt davon nichts
@@ -329,6 +334,8 @@ def run_episode(env, policy, seed, noise_std=0.0, hold=False, push=None):
         dist.append(info["distance"])
         collided |= bool(info.get("collision", False))
         clearance.append(info.get("clearance", np.inf))
+        if on_step is not None:
+            on_step(env, k + 1, dist[-1])
         if (terminated and not hold) or truncated:
             break
 
