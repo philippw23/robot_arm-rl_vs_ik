@@ -98,7 +98,24 @@ eval), residual open base 90k, SAC 250k. All three end at 100 %.
   curves show sample efficiency, not equal difficulty.
 - This plot is the core of post 2 ("100 % from the first evaluation vs. 220k steps").
 
-**D. Push condition**
+**D. Push condition** ✅ built (2026-12-07), full benchmark pending
+Done: condition `push` in [`benchmark.py`](../src/compare/benchmark.py) (`push_force`,
+`PUSH_FORCE`), tests in [`tests/test_push.py`](../tests/test_push.py).
+**Calibration** (IK open, 20 targets, largest gap to the same episode without push):
+
+| force (0.1 s) | 100 N | 200 N | 250 N | 300 N | 350 N | **400 N** | 800 N |
+|---|---|---|---|---|---|---|---|
+| median deviation | 0.4 cm | 0.7 cm | 0.9 cm | 1.1 cm | 1.7 cm | **4.0 cm** | 40 cm |
+| max deviation | 0.8 cm | 1.6 cm | 2.0 cm | 5.7 cm | 13.9 cm | **26.7 cm** | 150 cm |
+| IK open success after push | 100 % | 100 % | 100 % | 100 % | 100 % | **100 %** | 100 % |
+
+- The jump above ~350 N: the wrist motors saturate (28 Nm), the wrist gets knocked away.
+- **The hypothesis holds:** open-loop IK recovers from every push, even at 800 N. The joint
+  servos are feedback; a push doesn't change the joint targets. Open-loop IK only fails when
+  the *model* is wrong (`no_gravcomp`, noisy goal), so `push` is not the hero scene. 400 N chosen
+  (median ~4 cm, visible in the video).
+
+Original plan:
 - `CONDITIONS["push"] = {..., "push": {"step": 10, "steps": 5, "force": F}}`; `run_episode`
   sets `env.data.xfrc_applied[wrist_3_body, :3]` for steps 10–14 (0.1 s, mid-motion), then
   clears it. Direction: perpendicular to start → goal, random sign from the target seed, so
@@ -112,14 +129,34 @@ eval), residual open base 90k, SAC 250k. All three end at 100 %.
   IK and SAC don't), not `push`.
 - Tests: push is zero outside the window; same push for every policy.
 
-**E. Workspace images**: extend `show_workspace.py` (exercise ideas 1, 2, 3, 5 from 1.4)
+**E. Workspace images** ✅ (2026-12-07): `workspace_views.png`, `workspace_cloud.png`,
+`workspace_far.png` in `src/compare/results/` (commands in the docstring of `show_workspace.py`)
+- **Finding:** the benchmark's `in_train` flag is defined in *joint* space (all goal joints in
+  HOME ± 0.8 rad). By that rule 184 of 200 `far` targets are "outside", although many lie inside
+  the yellow hull. `--outside-only` therefore filters by the hull itself. Spatially the result
+  is much clearer: **SAC (seed 0) hits 99 % of the `far` targets inside the hull (110) and only
+  68 % outside it (90)** (joint-space split: 84 % outside). Use the spatial split in the post.
+
+Original plan (extend `show_workspace.py`, exercise ideas 1, 2, 3, 5 from 1.4):
 - `--views`: three cameras (oblique, side `elevation 0`, top) in one `subplots` figure.
 - `--cloud N`: N training goals as 3 mm dots colored by z, `Renderer(max_geom=...)` raised.
 - `--far-hull`: second hull for `goal_range = 1.2` in blue; `--outside-only` shows only the
   `far` targets outside the training hull, green/red.
 - The orbit clip (idea 4) comes in F, using the same scene code.
 
-**F. Video script**: `src/scripts/render_video.py`
+**F. Video script** ✅ built (2026-12-07): [`src/scripts/render_video.py`](../src/scripts/render_video.py), clips not rendered yet
+- Renders through an `on_step` hook in `run_episode`, so the video is the measured episode
+  (same seed, noise, push). Light floor, ee trail per policy, overlay (policy, t, distance,
+  "reached at"), push arrow with 10× slow motion, `--orbit` for the workspace, MP4 or GIF.
+  Render size is set at runtime, `scene_reach.xml` stays unchanged.
+- `--pattern fail ok ok` picks the first target with that outcome per policy and prints how
+  often it occurs. Example: `no_gravcomp`, IK open fails / IK closed ok / SAC ok → target 3,
+  29 of 200 targets (14 %). **Open decision for the hero clip:** on target 3 IK open misses by
+  only 13.9 mm (threshold 10 mm), which is hard to see. Options: `hold_no_gravcomp` (sag over
+  4 s), or report "on 14 % of targets" and accept a subtle clip.
+- To render once B's final CSV exists (it must contain the policies shown).
+
+Original plan:
 - Setup: `imageio[ffmpeg]` in `requirements.txt`, `<visual><global offwidth="1080"
   offheight="1080"/>` in `scene_reach.xml`.
 - `record_episode(cond, policy, target_index)`: the benchmark's `make_env`, policy classes and
@@ -139,7 +176,7 @@ eval), residual open base 90k, SAC 250k. All three end at 100 %.
 - README: results section from `aggregate.py`, learning-curve plot, hero GIF, video link.
   Then tick boxes 7 and 8.
 
-**H. Obstacle β sweep**: started 2026-12-06 and **stopped after a few minutes** (training can't resume: delete the partial `runs/obst_*` folders and restart). Planned: seed 0, *without* DR: SAC 500k, β 0.1 / 0.3 / 1.0 at 300k, `--threads 3` each
+**H. Obstacle β sweep**: restarted 2026-12-07 (seed 0, *without* DR: SAC 500k, β 0.1 / 0.3 / 1.0 at 300k, `--threads 3` each; logs in `runs/train_obst_*.log`)
 - Seed 0 for SAC from scratch (500k) and residual β = 0.1 / 0.3 / 1.0 (300k each). Commands
   are in 1.8b. Decide whether to add `--randomize --history 4`: it made the reach residual
   robust, but it confounds the β comparison. Recommendation: β sweep **without** DR first, then
